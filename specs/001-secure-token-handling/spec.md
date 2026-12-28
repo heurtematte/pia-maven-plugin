@@ -89,8 +89,8 @@ On GitLab, Jenkins or a platform that the plugin does not know, the CI configura
 token. The maintainer tells the plugin where to find it, by naming a file or an environment
 variable. The token itself never appears in the project's configuration.
 
-**Why this priority**: Eclipse projects also build on GitLab and Jenkins, and most platforms deliver
-tokens this way. It comes second because it relies on the same separate publication as Story 1.
+**Why this priority**: Many projects build on GitLab or Jenkins, and most platforms deliver tokens
+this way. It comes second because it relies on the same separate publication as Story 1.
 
 **Independent Test**: With no support specific to the platform, publish once with the token in a
 file and once with the token in a variable. The test PIA receives it both times.
@@ -312,8 +312,8 @@ audience. The test PIA receives no request.
   `.mvn/extensions.xml` run in the publication job and can take the token. This includes plugins
   marked as extensions, even if none of their goals is called. Accepted because projects will most
   likely publish with their existing POM. A profile that the job does not activate adds no
-  extension: the EE4J parent 2.0.6, for example, declares one only in its `oss-release` profile. The
-  dedicated POM described in FR-019 avoids the risk; it is documented as a good practice only.
+  extension. The dedicated POM described in FR-019 avoids the risk; it is documented as a good
+  practice only.
   Source: red team finding F-002, 2026-12-28.
 - **AR-002**: On Jenkins, every job on the instance can get a token and publish for the project.
   Accepted until PIA accepts tokens limited to a folder. The documentation states this next to the

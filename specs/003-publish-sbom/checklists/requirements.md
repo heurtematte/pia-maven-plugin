@@ -67,6 +67,7 @@ The maintainer added the following after the red team session, which has therefo
 | SNAPSHOT versions | FR-004, FR-005, FR-016, FR-018 | 3.6 to 3.8, 5.15, 6.4 |
 | CycloneDX 1.4 to 1.7 | FR-008, FR-011, FR-028, FR-031 | 1.8, 6.1 |
 | Staged releases | FR-033 | 7.7 |
+| Architecture in C4 diagrams, neutral documentation | FR-033, FR-044, FR-045 | By review |
 
 Principle VIII of the constitution is covered by two specifications. Specification 002 covers the
 checks of every pull request, pinned actions and Dependabot. This one covers the tests of the
@@ -79,13 +80,14 @@ release goes through Maven Central.
 - Audience: the readers are the maintainers of Maven projects and, for Story 8, those of the plugin.
   They are not a general public.
 - The specification names Maven concepts, PIA's upload service with its status codes, the CycloneDX
-  Maven plugin and the Maven Central tools, because the request or the constitution requires them
-  and users see them. How the plugin is built is left to the plan.
+  Maven plugin, the Maven Central tools and the C4 model, because the request or the constitution
+  requires them and users see them. How the plugin is built is left to the plan.
 - Each functional requirement ends with the principles that it implements.
 - The section Clarifications of the specification records the choices that the maintainer has made.
-- FR-033, FR-039 and FR-040 concern documentation and rules, and are verified by review. FR-034 and
-  FR-037 also depend on settings of the repository, which are verified on GitHub. Story 8 can only
-  be verified completely once the project has access to its namespace on Maven Central.
+- FR-033, FR-039, FR-040, FR-044 and FR-045 concern documentation and rules, and are verified by
+  review. FR-034 and FR-037 also depend on settings of the repository, which are verified on GitHub.
+  Story 8 can only be verified completely once the project has access to its namespace on Maven
+  Central.
 - "Feature meets measurable outcomes" means that every success criterion is covered by requirements.
   The outcomes themselves can only be measured once the feature exists.
 - Red team: the specification matches the trigger category `contracts`. In the current catalog, only

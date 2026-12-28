@@ -177,8 +177,8 @@ maintainer selects those to publish, often only the first one. They list the fil
 the root project, or let a module select its own SBOM in its own POM. The plugin publishes these and
 no others, once each, and only if the whole build has succeeded.
 
-**Why this priority**: Many Maven projects have several modules, including those of Jakarta EE. This
-story comes second because a single-module project can publish without it.
+**Why this priority**: Many Maven projects have several modules. This story comes second because a
+single-module project can publish without it.
 
 **Independent Test**: In a project with several modules that uses the CycloneDX Maven plugin, select
 SBOMs by path, by pattern and in the POM of a module. Build the project normally, in parallel, with
@@ -625,6 +625,7 @@ The numbers in parentheses are the principles of the
 - **FR-033**: The documentation MUST contain:
   - how to install the plugin, its goal and default phase, and every option and environment variable
     with its default;
+  - the diagrams of the architecture that FR-044 defines;
   - how to use a version from GitHub Packages, which asks for a GitHub token even for a public
     package, how to check its signature, and why Maven Central is the recommended source;
   - how to add the plugin to an existing parent POM, with a complete example: one configuration that
@@ -706,6 +707,32 @@ The numbers in parentheses are the principles of the
   Semantic Versioning, such as `1.0.0-beta.1`. Every other version MUST go through Maven Central.
   (VIII)
 
+**Explaining the architecture**
+
+- **FR-044**: The documentation MUST explain the architecture with diagrams that follow the C4
+  model, so that a maintainer understands how a publication works and where the plugin belongs in a
+  build without reading the code. It MUST contain at least:
+  - a system context diagram of a Maven build that uses the plugin: the maintainers, the CI
+    platform, PIA with its administrators and the service behind it, and what they exchange;
+  - a container diagram of this build: the POM and its parent POM, the tool that produces the SBOMs,
+    the SBOM files and the plugin, and how they work together;
+  - a component diagram of the plugin, for contributors: the separate units that Principle V of the
+    constitution requires, and the task of each one;
+  - a dynamic diagram of a publication: every step in its order, the new token for each upload, the
+    point up to which nothing has been sent, and what happens if a step fails;
+  - two deployment diagrams, one for a separate publication job (001, FR-018) and one for the main
+    build (001, FR-019): the jobs, what one job passes to the next, and which code can reach the
+    identity token.
+
+  The diagrams MUST apply to every supported CI platform. Each one MUST be understandable on its
+  own: it has a title and a key, it gives the type and the task of every element, and every arrow
+  says what is exchanged. A change that makes a diagram wrong MUST include its correction. (V, VII)
+- **FR-045**: The documentation MUST be neutral: it MUST suit any project, any instance of a
+  supported CI platform and any PIA installation. It MUST NOT name projects that use the plugin,
+  report how far they have integrated it or take one of them as an example. The projects, products
+  and PIA addresses in its examples MUST be invented, such as `my-product` and
+  `https://pia.example.org`. (III, VII, IX)
+
 ### Key Entities
 
 - **SBOM**: the list of the components of a product, in a CycloneDX JSON file that another tool has
@@ -724,6 +751,9 @@ The numbers in parentheses are the principles of the
 - **SNAPSHOT version**: a version that is still in development. Maven recognizes it by its ending,
   as in `1.1.0-SNAPSHOT`.
 - **Direct call**: a Maven command that runs only the publication goal, without a build.
+- **C4 model** (c4model.com): a common way to describe software with a few diagrams that zoom in
+  step by step. In this model, a container is a running program or a place where data is stored, not
+  a container image.
 
 Specification 001 defines the identity token, the audience and the PIA installation.
 
@@ -755,6 +785,8 @@ Specification 001 defines the identity token, the audience and the PIA installat
   release workflow.
 - **SC-011**: 100% of the versions that are both on Maven Central and on GitHub Packages have the
   same files in the two places.
+- **SC-012**: The documentation contains 100% of the diagrams that FR-044 requires and names 0
+  projects that use the plugin.
 
 ## Assumptions
 
@@ -862,3 +894,8 @@ Specification 001 defines the identity token, the audience and the PIA installat
   refuse the others.
 - Q: When is the SBOM of a staged release published? A: When the release becomes public, with the
   SBOM that was staged with it.
+- Q: How does the documentation explain the architecture? A: With diagrams that follow the C4 model.
+  FR-044 defines them. They are drawn with the documentation, not before, and the plan chooses the
+  tool.
+- Q: May the documentation refer to projects that use the plugin? A: No. It stays neutral, without a
+  report on such projects and without examples taken from them (FR-045).
