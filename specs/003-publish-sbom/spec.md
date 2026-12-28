@@ -53,6 +53,9 @@ with the expected product name, product version and latest flag.
 7. **Given** a project that relies on the default name and version, and an SBOM that states another
    name or version, **When** the publication runs, **Then** it fails before it obtains a token, and
    the message shows both values and says how to configure the right one.
+8. **Given** SBOMs in the versions 1.4, 1.5, 1.6 and 1.7 of CycloneDX, and one in a version that the
+   plugin does not know, **When** each of them is published, **Then** PIA receives every file
+   unchanged, and the plugin has shown which version each one states.
 
 ---
 
@@ -93,14 +96,16 @@ the first four publications are accepted, and no token appears in the output.
 
 A developer builds the project on their own machine, or inherits the plugin from a parent POM
 without knowing it. Nothing is published, because the plugin publishes only where somebody has
-enabled it. Where it is enabled, one option is enough to skip the publication.
+enabled it. Where it is enabled, one option is enough to skip the publication, and another one
+leaves out SNAPSHOT versions.
 
 **Why this priority**: PIA cannot withdraw an SBOM, so an accidental publication is worse than a
 missing one.
 
 **Independent Test**: Run ordinary local builds in a project that inherits the plugin, first without
-enabling the publication and then with it. Then run a complete build with the skip option. The test
-PIA receives no connection.
+enabling the publication and then with it. Then run a complete build with the skip option, and a
+complete build of a SNAPSHOT version with the option that leaves such versions out. The test PIA
+receives no connection.
 
 **Acceptance Scenarios**:
 
@@ -117,9 +122,16 @@ PIA receives no connection.
    plugin.
 5. **Given** a project that enables the publication, **When** a test fails during the build,
    **Then** nothing is published.
-6. **Given** a skip or dry-run option whose value is neither `true` nor `false`, or uses an
-   undefined property, **When** the publication runs, **Then** it fails before it obtains a token,
-   and the message names the option and its valid values.
+6. **Given** a skip option, an option for SNAPSHOT versions or a dry-run option whose value is
+   neither `true` nor `false`, or uses an undefined property, **When** the publication runs,
+   **Then** it fails before it obtains a token, and the message names the option and its valid
+   values.
+7. **Given** a project that enables the publication and leaves out SNAPSHOT versions, **When** it
+   builds the version `1.1.0-SNAPSHOT` and later `1.1.0`, **Then** the first build succeeds,
+   publishes nothing and gives the reason in one line, and the second one publishes.
+8. **Given** the same option and a separate publication job that does not know the release version,
+   so that its project still has the version `1.1.0-SNAPSHOT`, **When** the SBOM states the version
+   `1.1.0`, **Then** the publication fails and shows both versions, instead of leaving the SBOM out.
 
 ---
 
@@ -212,6 +224,12 @@ selected, and never the same one twice in a build.
 13. **Given** a pattern that also finds the SBOM of a module that is not in the build, **When** the
     publication runs, **Then** nothing is published, and the message names this file and explains
     how to correct the selection.
+14. **Given** the pattern `**/target/bom.json`, **When** it is used unchanged in a single-module
+    project, in a project with modules at several levels and in one whose root project has no SBOM,
+    **Then** PIA receives every SBOM of these three projects once.
+15. **Given** a build that leaves out SNAPSHOT versions, and in which a single module still has such
+    a version, **When** it publishes, **Then** the plugin leaves out the SBOM of this module, says
+    so and publishes the others.
 
 ---
 
@@ -230,42 +248,61 @@ on one project for each kind of input error. It finds the same errors as a real 
 
 1. **Given** a correct project that has not enabled the publication yet, **When** a dry run runs
    without a token and without network access, **Then** it succeeds and shows, for each SBOM, the
-   file, the product name, the product version, the latest flag, the address and the audience.
+   file, the version of CycloneDX, the product name, the product version, the latest flag, the
+   address and the audience.
 2. **Given** an error in the configuration or in an SBOM, **When** a dry run runs, **Then** it fails
    with the same message as a publication.
 3. **Given** a dry run that succeeds, **When** the maintainer reads its result, **Then** it says
    that the identity, the registration and the access to PIA have not been checked.
+4. **Given** a project that leaves out SNAPSHOT versions, **When** a dry run runs on such a version,
+   **Then** it makes the same checks as for a release, shows the same values, and says that a
+   publication would leave this version out.
 
 ---
 
 ### User Story 7 - Offer the publication through a parent POM (Priority: P2)
 
-The maintainers of a parent POM, such as the EE4J parent used by Jakarta EE projects, add the plugin
-once, with the address and the audience of PIA. Each project then enables the publication with one
-setting and changes only the values that differ. The other projects notice nothing.
+The maintainers of a parent POM that many projects share add the plugin once, with the address and
+the audience of PIA and the SBOMs to publish. They can also enable the publication there, in a
+profile that a CI job activates with an environment variable. A project then only has to use the new
+version of its parent, and sets only the values that differ. All other builds stay as they are.
 
 **Why this priority**: It spares many projects the same configuration. A project can also do without
 it and configure the plugin itself.
 
-**Independent Test**: Add the plugin to a parent POM that runs the CycloneDX Maven plugin in the
-same way as the EE4J parent. One project inherits it and changes nothing, a second enables the
-publication, and a third also sets its own product name. The first publishes nothing, the second
-publishes with the inherited values, and the third with its own name.
+**Independent Test**: Add the plugin to a parent POM that runs the CycloneDX Maven plugin only in
+its release profile, together with a profile that enables the publication when an environment
+variable is set. One project only inherits from it, and another one also sets its own product name.
+Without the variable, neither of them publishes. With it, the first publishes with the inherited
+values, and the second with its own name.
 
 **Acceptance Scenarios**:
 
 1. **Given** a parent POM that already produces SBOMs with the CycloneDX Maven plugin, **When** its
    maintainers add this plugin and its configuration, **Then** nothing else in the parent changes,
    and the projects that do not enable the publication build as before.
-2. **Given** a project that inherits this configuration, **When** it enables the publication with
-   one setting, **Then** its SBOM is published to the inherited address.
+2. **Given** a project whose parent POM configures the plugin without enabling the publication,
+   **When** the project enables it with one setting, **Then** its SBOM is published to the inherited
+   address.
 3. **Given** a project that sets its own product name or address, **When** the publication runs,
    **Then** its values replace the inherited ones.
-4. **Given** a parent POM that enables the publication in a profile, **When** a project builds
-   without this profile, **Then** nothing is published.
+4. **Given** a parent POM that runs and enables the publication only in a profile, **When** a
+   project builds without this profile, **Then** nothing is published, and Maven does not even load
+   the plugin.
 5. **Given** a parent POM that sets a product name for its own SBOM, **When** a project that
    inherits from it publishes without a name of its own, **Then** PIA receives the artifactId of
    this project, and the plugin says that it has ignored the inherited name.
+6. **Given** a parent POM whose profile is activated by an environment variable, and a project that
+   has changed only the version of its parent, **When** a CI job sets this variable and releases the
+   project, **Then** PIA receives each SBOM of the project once, under the artifactId and the
+   version of its module.
+7. **Given** a release that one job stages and a later job makes public, **When** only the later job
+   enables the publication, with the SBOM that was staged, **Then** PIA receives nothing from the
+   first job, and exactly the staged SBOM from the later one.
+8. **Given** a parent POM that configures the plugin, and a multi-module project that has changed
+   only the version of its parent, **When** a separate job that has only the POMs of the project and
+   the SBOMs of the release calls the goal directly, **Then** PIA receives each SBOM once, and no
+   other goal runs.
 
 ---
 
@@ -328,7 +365,8 @@ project.
   or leaves `${…}` in the value. An address written in the POM could thus be replaced by the one in
   the environment. The plugin refuses the option instead (FR-009). Maven also reads values such as
   `yes` or `snapshots` as `false`, so a misspelled skip option would not prevent the publication.
-  The plugin refuses such a value as well (FR-016).
+  The plugin refuses such a value as well (FR-016). Maven's deploy plugin accepts `snapshots`. For
+  this value, the message therefore names the option that leaves out SNAPSHOT versions.
 - **The SBOM belongs to another product or version**, for example because it comes from an older
   build, or because the build set its version on the command line and the publication job did not.
   If the project relies on the default name and version, the plugin refuses the SBOM. If the project
@@ -336,6 +374,12 @@ project.
 - **A maintenance release follows a newer version.** PIA treats every upload as the latest version
   unless told otherwise. The project has to turn the latest flag off, once for all its SBOMs, and
   the documentation says so.
+- **The same profile deploys SNAPSHOT versions and releases.** Each SNAPSHOT version would then
+  become the latest version in PIA. An option leaves them out (FR-004). The plugin still checks
+  them, so that mistakes show up before the release.
+- **A release is staged first and becomes public later.** An SBOM that is published during the
+  staging stays in PIA as the latest version, even if the release is abandoned. The documentation
+  shows how to publish it only when the release becomes public (FR-033).
 - **The address is that of the upload service itself**, as in PIA's own examples. The plugin refuses
   it and shows the address to use.
 - **A pattern finds fewer SBOMs than expected**, for example because a module has not produced any
@@ -349,6 +393,9 @@ project.
 - **A project in another repository has the root POM of a product as its parent.** It then inherits
   the product name that this POM sets for its own SBOM. The plugin ignores this name, says so and
   uses the artifactId of the project (FR-010).
+- **Two projects have a module with the same artifactId**, such as `parent` or `all`. PIA accepts a
+  product name for one project only. The second project registers another name and sets it in its
+  own list of SBOMs, which replaces the inherited one (FR-010).
 - **The build does not contain the module to which an SBOM belongs**, for example because of Maven's
   `-N` option, because only an inactive profile declares the module, or because an older version has
   left its folder behind. The plugin does not guess the product name and the version. If they are
@@ -359,6 +406,9 @@ project.
   without building again.
 - **A later step of the build fails after the publication.** The SBOM stays in PIA. The
   documentation explains how to make the publication the last step.
+- **The release job does not reach the `deploy` phase**, because it calls the goals of other plugins
+  directly. The publication does not run, and the plugin cannot say so. Such a job has to call the
+  publication goal as well, or leave it to a separate job.
 - **A job that has published runs again.** It publishes again, because PIA does not recognize an
   SBOM that it has already received.
 - **A project publishes in an earlier phase**, such as `verify`. Its local builds then try to
@@ -393,10 +443,12 @@ The numbers in parentheses are the principles of the
   module only, this applies to the SBOMs of this module, even if the root project selects them, and
   to those in its folder that belong to no project (FR-008). The skip options of other plugins, such
   as `maven.deploy.skip`, MUST have no effect on the publication, and the documentation MUST say so.
-  (II)
-- **FR-005**: If the goal runs for a project but publishes nothing for it, because the publication
-  is skipped or not enabled or because a module selects no SBOM itself, the plugin MUST say so in
-  one line. (II, IV)
+  A second option, off by default, MUST leave out SNAPSHOT versions: the plugin makes all its checks
+  as usual, but MUST NOT send an SBOM whose product version is a SNAPSHOT version. If nothing else
+  is left to send, it MUST NOT obtain a token. (II)
+- **FR-005**: If the goal runs for a project but publishes nothing for it, the plugin MUST say so in
+  one line and give the reason: the publication is skipped or not enabled, it leaves out SNAPSHOT
+  versions, or the module selects no SBOM itself. (II, IV)
 
 **Configuring the publication**
 
@@ -422,8 +474,8 @@ The numbers in parentheses are the principles of the
 
   If an SBOM belongs to no project in the build, its name and its version have to be configured.
   Otherwise the publication MUST fail, and MUST NOT use those of another project. Before it sends
-  the first SBOM, the plugin MUST show the file, the product name, the product version and the
-  latest flag of every selected SBOM. (III)
+  the first SBOM, the plugin MUST show the file, the version of CycloneDX, the product name, the
+  product version and the latest flag of every selected SBOM. (III)
 - **FR-009**: If the configuration sets an option of the plugin, but Maven finds no complete value
   for it, because it is empty or uses an undefined property, the plugin MUST fail. It MUST NOT use
   the default or the environment variable instead. This applies to every option, except to a name or
@@ -432,19 +484,23 @@ The numbers in parentheses are the principles of the
   inherited value, with two exceptions. The product name and the product version of an SBOM MUST
   take effect only if the project that selects it sets them in its own POM, or if they are given on
   the command line. If a selected SBOM would inherit one, the plugin MUST ignore it, whatever its
-  value, and MUST say so. FR-013 defines the other exception, for modules. The publication MUST NOT
-  require a script or a change to the production of the SBOM. (II)
+  value, and MUST say so. FR-013 defines the other exception, for modules. A parent POM MUST be able
+  to contain the complete configuration, including the activation, so that its projects need no
+  setting of their own. The publication MUST NOT require a script or a change to the production of
+  the SBOM. (II)
 
 **Choosing and checking the SBOMs**
 
 - **FR-011**: The plugin MUST publish only CycloneDX JSON files that already exist. It MUST NOT
   create, complete or change an SBOM, and PIA MUST receive exactly the content that the plugin has
-  checked. (II)
+  checked. The plugin MUST support the versions 1.4, 1.5, 1.6 and 1.7 of CycloneDX. It MUST NOT
+  refuse a file only because it states another version, because this decision belongs to the service
+  behind PIA. (II, III)
 - **FR-012**: A project MUST be able to select an SBOM by the path of its file, or several at once
-  by a pattern for the files in its folder, such as `*/target/bom.json`. Patterns MUST use Maven's
-  usual notation. A path or a pattern that finds no file MUST count as a missing SBOM. In a
-  single-module project, the default MUST be the JSON file that the CycloneDX Maven plugin produces
-  by default. (II)
+  by a pattern for the files in its folder and in the folders below, such as `**/target/bom.json`.
+  Patterns MUST use Maven's usual notation. A path or a pattern that finds no file MUST count as a
+  missing SBOM. In a single-module project, the default MUST be the JSON file that the CycloneDX
+  Maven plugin produces by default. (II)
 - **FR-013**: In a multi-module project, SBOMs MUST be selectable in two ways, which can be
   combined:
   - in the list of the root project, which can contain the SBOMs of its modules and can come from a
@@ -470,7 +526,7 @@ The numbers in parentheses are the principles of the
     the project has configured this value;
   - each product name and version is not empty and has only printable characters, as PIA requires;
   - each option that can only be on or off is either `true` or `false`: the latest flag, the skip
-    option, the dry run and the activation.
+    option, the option for SNAPSHOT versions, the dry run and the activation.
 
   If these options show that there is nothing to do, for example because the publication is skipped
   or not enabled, the plugin MUST NOT make any other check. Otherwise it MUST report all the
@@ -483,9 +539,10 @@ The numbers in parentheses are the principles of the
   selects itself. If a module has failed, the plugin MUST NOT upload anything, even if Maven
   continues with the others. (II)
 - **FR-018**: A dry run MUST make every check that a publication makes before it obtains a token,
-  and MUST show what would be published and where. It MUST NOT contact PIA or a token service, or
-  read a token. It MUST work without enabling the publication, and MUST say that it has not checked
-  the identity, the registration or the access to PIA. (IV)
+  and MUST show what would be published and where, and which SNAPSHOT versions would be left out. It
+  MUST NOT contact PIA or a token service, or read a token. It MUST work without enabling the
+  publication, and MUST say that it has not checked the identity, the registration or the access to
+  PIA. (IV)
 
 **Sending the SBOMs**
 
@@ -541,8 +598,9 @@ The numbers in parentheses are the principles of the
   that an answer without one may come from another server, such as a proxy. If the outcome is
   unknown, it MUST warn that the SBOM may have been stored and that publishing it again may
   duplicate it. If the service behind PIA may have refused the SBOM, the message MUST say that this
-  service may have created the version all the same, without an SBOM and marked as the latest.
-  (III, IV)
+  service may have created the version all the same, without an SBOM and marked as the latest. It
+  MUST also show the version of CycloneDX that the SBOM states, because the service may not accept
+  it. (III, IV)
 - **FR-029**: Text that comes from a server or from an SBOM MUST be shortened and cleaned before it
   is shown, so that it can neither imitate other log lines nor trigger a command of the CI platform.
   The names of the files that a pattern finds MUST be cleaned in the same way, because the build job
@@ -556,10 +614,11 @@ The numbers in parentheses are the principles of the
 
 - **FR-031**: Automated tests MUST run real Maven builds, with a single module and with several,
   against a mock PIA server that follows the contract baseline of the constitution. At least one
-  build MUST produce its SBOMs with the CycloneDX Maven plugin, configured as in the EE4J parent.
-  The tests MUST cover every scenario of Stories 1 to 7, the edge cases and every row of the table
-  in FR-025. The tests of failures MUST also run with the most detailed logs and find no token in
-  the output. (VI, VIII)
+  build MUST produce its SBOMs with the CycloneDX Maven plugin, configured in a release profile of a
+  parent POM. The other SBOMs MUST be valid for the version of CycloneDX that they state, unless a
+  test needs an invalid one. The tests MUST cover every scenario of Stories 1 to 7, the edge cases
+  and every row of the table in FR-025. The tests of failures MUST also run with the most detailed
+  logs and find no token in the output. (VI, VIII)
 - **FR-032**: These tests MUST be part of the checks of specification 002 and MUST NOT need a real
   PIA or real credentials. An optional end-to-end test against a test PIA, in a separately
   authorized GitHub Actions workflow, MUST be documented. (VI, VIII)
@@ -568,11 +627,18 @@ The numbers in parentheses are the principles of the
     with its default;
   - how to use a version from GitHub Packages, which asks for a GitHub token even for a public
     package, how to check its signature, and why Maven Central is the recommended source;
-  - how to add the plugin to an existing parent POM, with the EE4J parent as an example, and one
-    configuration that serves both a build and a direct call;
+  - how to add the plugin to an existing parent POM, with a complete example: one configuration that
+    serves both a build and a direct call, a pattern that fits projects with and without modules,
+    and a profile that enables the publication only in the CI jobs that ask for it;
   - how to select the SBOMs of a multi-module project in a list, by a pattern or in the modules, and
     that a pattern cannot tell that an SBOM is missing;
-  - how to publish a maintenance release, and how to make the publication the last step of a build;
+  - how to publish a maintenance release, how to make the publication the last step of a build, and
+    what to do if the release job does not reach the `deploy` phase;
+  - how to leave out SNAPSHOT versions, and how to publish the SBOM of a staged release only when
+    the release becomes public: with the file that was staged, which a standard Maven plugin can
+    copy from the repository;
+  - which versions of CycloneDX the plugin supports, and that the service behind PIA decides which
+    ones it accepts;
   - where to set the environment variables so that no build job can change them;
   - the publication job for GitHub Actions, GitLab CI, Jenkins and a platform that the plugin does
     not know (001, FR-018), and the difference between the platforms that the plugin supports and
@@ -654,7 +720,9 @@ The numbers in parentheses are the principles of the
   inherits.
 - **Pattern**: a path with wildcards, which can stand for several files. `*/target/bom.json`, for
   example, finds the SBOM of each module directly below the root project, but not that of the root
-  project itself.
+  project itself. `**/target/bom.json` finds all of them, at any depth.
+- **SNAPSHOT version**: a version that is still in development. Maven recognizes it by its ending,
+  as in `1.1.0-SNAPSHOT`.
 - **Direct call**: a Maven command that runs only the publication goal, without a build.
 
 Specification 001 defines the identity token, the audience and the PIA installation.
@@ -663,10 +731,11 @@ Specification 001 defines the identity token, the audience and the PIA installat
 
 ### Measurable Outcomes
 
-- **SC-001**: Ordinary local builds, dry runs, skipped publications and projects that only inherit
-  the plugin make 0 connections to PIA.
+- **SC-001**: Ordinary local builds, dry runs, skipped publications, SNAPSHOT versions that are left
+  out and projects that only inherit the plugin make 0 connections to PIA.
 - **SC-002**: In 100% of the successful test builds, each selected SBOM is uploaded exactly once and
-  0 other SBOMs are uploaded.
+  0 other SBOMs are uploaded. This includes SBOMs in each of the versions 1.4, 1.5, 1.6 and 1.7 of
+  CycloneDX.
 - **SC-003**: 100% of the situations in the table of FR-025 are reported with the category and the
   outcome that it gives, and 0 failures are reported as a success.
 - **SC-004**: The plugin repeats 0 uploads by itself once it has begun to send an SBOM.
@@ -675,8 +744,9 @@ Specification 001 defines the identity token, the audience and the PIA installat
 - **SC-006**: A maintainer whose project is registered in PIA and already produces an SBOM can
   publish it from CI in under 30 minutes with the documentation, with 0 scripts and 0 changes to the
   production of the SBOM.
-- **SC-007**: Once a parent POM is prepared, a project needs 1 setting to publish, and 0 changes if
-  it does not want to.
+- **SC-007**: Once a parent POM is prepared, a project can publish with 0 settings of its own, apart
+  from the version of its parent. Builds that do not ask for the publication load 0 additional
+  plugins.
 - **SC-008**: For 100% of the failures described here, the message alone tells the maintainer what
   to do next and whether the SBOM may have been stored.
 - **SC-009**: With the most detailed logs, the output of all the scenarios described here contains 0
@@ -692,7 +762,10 @@ Specification 001 defines the identity token, the audience and the PIA installat
   constitution on 2026-12-28, and there was no difference.
 - The recommended setup is a separate publication job that calls the goal directly (001, FR-018).
   Such a project configures the plugin but does not enable the publication in its build. Otherwise
-  the build job would also try to publish, and would fail because it has no token.
+  the build job would also try to publish, and would fail because it has no token. With a prepared
+  parent POM, the separate job needs no setting in the project either. The profile of Story 7 is for
+  projects that publish from their release build, where the code of the build can reach the token
+  (001, FR-019).
 - A direct call counts as the explicit activation that the constitution requires, because a POM has
   to configure the plugin.
 - The plugin trusts the environment of the CI job and its own configuration, which Maven takes from
@@ -710,14 +783,30 @@ Specification 001 defines the identity token, the audience and the PIA installat
   possible. The plan decides how.
 - A module has failed if Maven reports it as failed. If a project tells Maven to ignore test
   failures, Maven reports none, and the plugin does not see them.
-- The EE4J parent (version 2.0.6) produces SBOMs only in its release profiles. Its projects
-  therefore have an SBOM to publish only in a release build.
+- Some parent POMs produce SBOMs only in their release profiles. The projects that inherit from them
+  then have an SBOM to publish only in a release build.
+- A trial with Maven 3.9.16, a stand-in for the plugin and a shared parent POM showed that both ways
+  work: a profile activated by an environment variable, and a separate job that calls the goal
+  directly. The projects changed only the version of their parent.
+- The variable that activates such a profile serves only this purpose. The presence of a token would
+  not be a suitable condition: a job can have one for another service, and a job that lacks one has
+  to be told so.
+- A project whose release job still uses Java 8 or 11 can inherit such a parent POM, as long as this
+  job does not ask for the publication. Maven then does not load the plugin. A separate job with a
+  newer version of Java can publish the SBOMs.
 - "Once per build" means once per Maven run.
 - Beyond the checks of FR-016, the plugin does not judge whether an SBOM is complete, up to date or
   valid in every detail. The service behind PIA may still refuse it.
 - The plugin does not follow the processing of an accepted SBOM. PIA has no service for this, and
   the address that it returns may not be reachable from outside.
-- Snapshot versions are published like any other version.
+- SNAPSHOT versions are published like any other version by default, because a project may want to
+  have them analyzed. A parent POM can leave them out for all its projects (FR-004).
+- The values that the plugin reads in an SBOM are in the same place in the versions 1.4 to 1.7 of
+  CycloneDX. PIA passes the SBOM on without reading it, so the service behind it decides which
+  versions it accepts. Dependency-Track, the service that PIA uses today, accepts 1.7 only from its
+  versions 4.14.4 and 5.1.0 on.
+- The current CycloneDX Maven plugin (2.9.3) writes 1.6 at most, even if it is asked for 1.7. The
+  tests for 1.7 therefore need a prepared file.
 - Connections use the proxy that is configured in Maven.
 - The supported versions of Java and Maven are those of specification 002.
 - The project's current repository is temporary and has no access to the namespace
@@ -726,7 +815,8 @@ Specification 001 defines the identity token, the audience and the PIA installat
   project has access. Stories 1 to 7 do not depend on it.
 - GitHub Packages is an additional source, and Maven Central remains the reference. GitHub asks for
   a token even to install a public package. On GitLab CI or Jenkins, this would be a stored
-  credential, which the publication of an SBOM otherwise does not need.
+  credential, which the publication of an SBOM otherwise does not need. For the same reason, a
+  public parent POM can in practice use the plugin only once it is on Maven Central.
 - GitHub Packages cannot limit the right to publish to the release workflow. Everyone with write
   access to the repository has this right, and an administrator can delete versions. Only the
   release workflow has the signing key (FR-037), so the signature shows whether a version comes from
@@ -756,3 +846,19 @@ Specification 001 defines the identity token, the audience and the PIA installat
   cannot work yet, because the current project is temporary.
 - Q: Where can the plugin be published besides Maven Central? A: Also on GitHub Packages. FR-042 and
   FR-043 define the conditions.
+
+### Session 2026-12-29
+
+- Q: What does a project have to set in its own POM if its parent POM is prepared? A: Nothing except
+  the new version of its parent. The parent contains the configuration, and a profile in it enables
+  the publication in the CI jobs that ask for it. A separate job that calls the goal directly does
+  not need this profile.
+- Q: Which SBOMs does the documented example of a parent POM select? A: All those that the pattern
+  `**/target/bom.json` finds. The SBOM of the root project alone is not enough, because some
+  projects do not produce it.
+- Q: Are SNAPSHOT versions published? A: Yes, unless an option leaves them out. It is off by
+  default. The plugin checks them in both cases.
+- Q: Which versions of CycloneDX does the plugin support? A: 1.4, 1.5, 1.6 and 1.7. It does not
+  refuse the others.
+- Q: When is the SBOM of a staged release published? A: When the release becomes public, with the
+  SBOM that was staged with it.

@@ -46,22 +46,33 @@
 
 | Situation to cover | Scenarios (story.number) |
 | --- | --- |
-| Successful publication | 1.1 to 1.4, 2.1, 2.2 |
+| Successful publication | 1.1 to 1.4, 1.8, 2.1, 2.2 |
 | Unauthorized identity | 2.4 |
 | Invalid token, incorrect audience | 2.3, 2.4 |
 | Missing or malformed SBOM | 1.5, 5.4, 5.5, 6.2 |
-| Multi-module build | 5.1 to 5.13 |
+| Multi-module build | 5.1 to 5.15 |
 | Partial failure | 5.9 |
 | Timeout | 4.1 |
 | Redirect | 4.5 |
 | Backend error | 4.2 |
 | Secret redaction | 2.3, 2.6, 4.7 |
 
+The maintainer added the following after the red team session, which has therefore not examined it:
+
+| Addition | Requirements | Scenarios (story.number) |
+| --- | --- | --- |
+| GitHub Packages | FR-036, FR-041 to FR-043 | 8.9 to 8.11 |
+| Parent POM without a setting in its projects | FR-010, FR-033 | 7.2, 7.4, 7.6, 7.8 |
+| One pattern for projects of different structures | FR-012, FR-033 | 5.14 |
+| SNAPSHOT versions | FR-004, FR-005, FR-016, FR-018 | 3.6 to 3.8, 5.15, 6.4 |
+| CycloneDX 1.4 to 1.7 | FR-008, FR-011, FR-028, FR-031 | 1.8, 6.1 |
+| Staged releases | FR-033 | 7.7 |
+
 Principle VIII of the constitution is covered by two specifications. Specification 002 covers the
 checks of every pull request, pinned actions and Dependabot. This one covers the tests of the
 publication (FR-031, FR-032), Maven Central, GitHub Packages and the releases (FR-034 to FR-043,
-Story 8). The maintainer added GitHub Packages after the red team session. The constitution does not
-mention it and is still respected, because every release goes through Maven Central.
+Story 8). The constitution does not mention GitHub Packages and is still respected, because every
+release goes through Maven Central.
 
 ## Notes
 
