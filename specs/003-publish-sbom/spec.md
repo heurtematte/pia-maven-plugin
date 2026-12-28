@@ -273,18 +273,21 @@ publishes with the inherited values, and the third with its own name.
 
 A maintainer releases a new version of the plugin under the namespace `org.eclipse.csi`. A workflow
 checks everything that will be released, publishes it on Maven Central once it is authorized, and
-announces a success only when the version is really available.
+announces a success only when the version is really available. If the maintainer wants it, the
+workflow also publishes the version on GitHub Packages, the package registry of the repository.
 
 **Why this priority**: An incomplete or compromised release would reach every project that uses the
 plugin, and Maven Central never removes a version. This story comes last because the others have to
 work before there is something to release. It describes the target: the current repository is
-temporary and has no access to the namespace yet.
+temporary and has no access to the namespace yet. Until then, only test versions can be published,
+and only on GitHub Packages.
 
 **Independent Test**: Take a test version up to the end of the validation, once complete and once
-without a signature, and drop it before publication. Only the complete one passes. Then try to
+without a signature, and drop it before publication. Only the complete one passes. As long as the
+project has no access to the namespace, this part ends with the workflow's own checks. Then try to
 publish a release from a pull request, and to authorize a release that you have started yourself:
-both are refused. As long as the project has no access to the namespace, the test ends with the
-workflow's own checks.
+both are refused. Finally, publish a test version on GitHub Packages only, and use it in a sample
+project.
 
 **Acceptance Scenarios**:
 
@@ -307,6 +310,15 @@ workflow's own checks.
    been merged.
 8. **Given** a build dependency or a test that has been compromised, **When** it runs during a
    release, **Then** it can reach neither the signing key nor the publishing credentials.
+9. **Given** a release that the maintainer also wants on GitHub Packages, **When** Maven Central
+   shows it as published, **Then** the workflow publishes the same files on GitHub Packages and
+   reports the two results separately.
+10. **Given** a release that is on Maven Central but whose publication on GitHub Packages failed,
+    **When** a maintainer starts the workflow again, **Then** it publishes the same files on GitHub
+    Packages and nothing on Maven Central.
+11. **Given** a repository without access to the namespace, **When** a maintainer publishes on
+    GitHub Packages only, **Then** a test version such as `1.0.0-beta.1` is accepted after the same
+    checks and the same authorization, and a version such as `1.0.0` is refused.
 
 ---
 
@@ -554,6 +566,8 @@ The numbers in parentheses are the principles of the
 - **FR-033**: The documentation MUST contain:
   - how to install the plugin, its goal and default phase, and every option and environment variable
     with its default;
+  - how to use a version from GitHub Packages, which asks for a GitHub token even for a public
+    package, how to check its signature, and why Maven Central is the recommended source;
   - how to add the plugin to an existing parent POM, with the EE4J parent as an example, and one
     configuration that serves both a build and a direct call;
   - how to select the SBOMs of a multi-module project in a list, by a pattern or in the modules, and
@@ -592,7 +606,8 @@ The numbers in parentheses are the principles of the
   the version is published. If it cannot find out, it MUST say so and MUST NOT publish again by
   itself. When a release is started again, the workflow MUST first find out what became of the
   earlier attempt. It MUST stop if it cannot, or if the version is already published or being
-  published. It MUST NOT publish files that an earlier attempt has uploaded. (VIII)
+  published, unless only GitHub Packages is missing (FR-042). It MUST NOT publish files that an
+  earlier attempt has uploaded without publishing them. (VIII)
 - **FR-037**: The publishing credentials and the signing key MUST be available only in the protected
   environment of the release workflow. They MUST NOT be in the repository or in a log, or available
   to pull requests and ordinary builds. The plugin MUST be built and tested in a job that does not
@@ -609,7 +624,21 @@ The numbers in parentheses are the principles of the
   contract baseline with the current PIA implementation before each release. (III, VIII, Governance)
 - **FR-041**: Only the release workflow MAY depend on the access to the namespace. Without it, the
   checks of specification 002 MUST pass as usual. The release workflow MUST then make every check
-  that it can, stop before it sends anything to Maven Central, and name what is missing. (VIII)
+  that it can, stop before it sends anything to Maven Central, and name what is missing. Test
+  versions for GitHub Packages do not need this access (FR-043). (VIII)
+- **FR-042**: If the maintainer who starts a release wants it, the workflow MUST also publish the
+  version on GitHub Packages. It MUST do so last, once Maven Central shows the version as published,
+  and MUST report the two results separately. The same authorization, the same checks and the same
+  separation from the build apply as for Maven Central (FR-034 to FR-037). Only the job that
+  publishes MAY have the right to publish there. This right MUST come from the token that GitHub
+  creates for each run, not from a stored credential. If only GitHub Packages is missing, it MUST be
+  possible to publish there later. (VIII)
+- **FR-043**: A version MUST have the same files on GitHub Packages as on Maven Central. If it
+  already exists in one of them, the workflow MUST compare the files and MUST stop if they differ. A
+  version MAY be published on GitHub Packages alone, for example as long as the project has no
+  access to the namespace. It MUST then be a test version, that is, a pre-release in the sense of
+  Semantic Versioning, such as `1.0.0-beta.1`. Every other version MUST go through Maven Central.
+  (VIII)
 
 ### Key Entities
 
@@ -654,6 +683,8 @@ Specification 001 defines the identity token, the audience and the PIA installat
   tokens and 0 credentials.
 - **SC-010**: 100% of the versions on Maven Central have passed the validation and come from the
   release workflow.
+- **SC-011**: 100% of the versions that are both on Maven Central and on GitHub Packages have the
+  same files in the two places.
 
 ## Assumptions
 
@@ -690,8 +721,18 @@ Specification 001 defines the identity token, the audience and the PIA installat
 - Connections use the proxy that is configured in Maven.
 - The supported versions of Java and Maven are those of specification 002.
 - The project's current repository is temporary and has no access to the namespace
-  `org.eclipse.csi`. No release can be published from it, which is accepted for now. Maven Central
-  remains the target, once the project has access. Stories 1 to 7 do not depend on it.
+  `org.eclipse.csi`. No release can be published from it, which is accepted for now, but test
+  versions on GitHub Packages are possible (FR-043). Maven Central remains the target, once the
+  project has access. Stories 1 to 7 do not depend on it.
+- GitHub Packages is an additional source, and Maven Central remains the reference. GitHub asks for
+  a token even to install a public package. On GitLab CI or Jenkins, this would be a stored
+  credential, which the publication of an SBOM otherwise does not need.
+- GitHub Packages cannot limit the right to publish to the release workflow. Everyone with write
+  access to the repository has this right, and an administrator can delete versions. Only the
+  release workflow has the signing key (FR-037), so the signature shows whether a version comes from
+  it.
+- The address of the plugin on GitHub Packages contains the owner and the name of the repository. It
+  changes when the project leaves its temporary repository.
 - Separating the build of a release from its publication protects the credentials, not the content
   of the files. A compromised build dependency can still change what is released.
 - This feature does not produce or change SBOMs, manage credentials of the services behind PIA,
@@ -713,3 +754,5 @@ Specification 001 defines the identity token, the audience and the PIA installat
 - Q: Under which Maven Central namespace and under which license is the plugin released? A: Under
   `org.eclipse.csi` and the Eclipse Public License (EPL-2.0, like PIA). This is the target. It
   cannot work yet, because the current project is temporary.
+- Q: Where can the plugin be published besides Maven Central? A: Also on GitHub Packages. FR-042 and
+  FR-043 define the conditions.

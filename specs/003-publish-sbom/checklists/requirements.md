@@ -50,7 +50,7 @@
 | Unauthorized identity | 2.4 |
 | Invalid token, incorrect audience | 2.3, 2.4 |
 | Missing or malformed SBOM | 1.5, 5.4, 5.5, 6.2 |
-| Multi-module build | 5.1 to 5.12 |
+| Multi-module build | 5.1 to 5.13 |
 | Partial failure | 5.9 |
 | Timeout | 4.1 |
 | Redirect | 4.5 |
@@ -59,7 +59,9 @@
 
 Principle VIII of the constitution is covered by two specifications. Specification 002 covers the
 checks of every pull request, pinned actions and Dependabot. This one covers the tests of the
-publication (FR-031, FR-032), Maven Central and the releases (FR-034 to FR-041, Story 8).
+publication (FR-031, FR-032), Maven Central, GitHub Packages and the releases (FR-034 to FR-043,
+Story 8). The maintainer added GitHub Packages after the red team session. The constitution does not
+mention it and is still respected, because every release goes through Maven Central.
 
 ## Notes
 
