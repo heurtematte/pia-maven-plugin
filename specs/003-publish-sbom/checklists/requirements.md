@@ -57,16 +57,17 @@
 | Backend error | 4.2 |
 | Secret redaction | 2.3, 2.6, 4.7 |
 
-The maintainer added the following after the red team session, which has therefore not examined it:
+The maintainer added the following after the first red team session. The second one, on 2026-12-29,
+has examined it:
 
 | Addition | Requirements | Scenarios (story.number) |
 | --- | --- | --- |
 | GitHub Packages | FR-036, FR-041 to FR-043 | 8.9 to 8.11 |
-| Parent POM without a setting in its projects | FR-010, FR-033 | 7.2, 7.4, 7.6, 7.8 |
+| Parent POM without a setting in its projects | FR-010, FR-033 | 7.2, 7.4, 7.6, 7.8, 7.9 |
 | One pattern for projects of different structures | FR-012, FR-033 | 5.14 |
 | SNAPSHOT versions | FR-004, FR-005, FR-016, FR-018 | 3.6 to 3.8, 5.15, 6.4 |
 | CycloneDX 1.4 to 1.7 | FR-008, FR-011, FR-028, FR-031 | 1.8, 6.1 |
-| Staged releases | FR-033 | 7.7 |
+| Staged releases | FR-033 | 7.7, 7.10 |
 | Architecture in C4 diagrams, neutral documentation | FR-033, FR-044, FR-045 | By review |
 
 Principle VIII of the constitution is covered by two specifications. Specification 002 covers the
