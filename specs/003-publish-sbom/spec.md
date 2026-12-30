@@ -919,10 +919,12 @@ Specification 001 defines the identity token, the audience and the PIA installat
   tests for 1.7 therefore need a prepared file.
 - Connections use the proxy that is configured in Maven.
 - The supported versions of Java and Maven are those of specification 002.
-- The project's current repository is temporary and has no access to the namespace
-  `org.eclipse.csi`. No release can be published from it, which is accepted for now, but test
-  versions on GitHub Packages are possible (FR-043). Maven Central remains the target, once the
-  project has access. Stories 1 to 7 do not depend on it.
+- The project's current repository is temporary. It belongs to a personal account and serves to
+  test and validate the project, which then moves to an official repository (decision of the owner,
+  2026-12-30). The current one has no access to the namespace `org.eclipse.csi`. No release can be
+  published from it, which is accepted for now, but test versions on GitHub Packages are possible
+  (FR-043), if a second maintainer can authorize them (FR-034). Maven Central remains the target,
+  once the project has access. Stories 1 to 7 do not depend on it.
 - GitHub Packages is an additional source, and Maven Central remains the reference. GitHub asks for
   a token even to install a public package. On GitLab CI or Jenkins, this would be a stored
   credential, which the publication of an SBOM otherwise does not need. For the same reason, a
@@ -946,9 +948,9 @@ Specification 001 defines the identity token, the audience and the PIA installat
   longer default name with the groupId would have to be registered for every product and would
   differ from the name in the SBOM. The documentation explains the rule, and the plugin shows the
   groupId (FR-008, FR-033). Source: red team findings F-004 and F-006, 2026-12-29.
-  Responsible: **the owner has to name a person**. Next review: **the owner has to set a date**, at
-  the latest before the next release. The risk ends when PIA, or the service behind it, keeps the
-  SBOMs of two repositories apart or refuses the second one.
+  Responsible: the maintainers of the plugin, who review it with every pull request (decision of the
+  owner, 2026-12-30). The risk ends when PIA, or the service behind it, keeps the SBOMs of two
+  repositories apart or refuses the second one.
 
 ## Clarifications
 
@@ -992,3 +994,14 @@ Specification 001 defines the identity token, the audience and the PIA installat
   tool.
 - Q: May the documentation refer to projects that use the plugin? A: No. It stays neutral, without a
   report on such projects and without examples taken from them (FR-045).
+
+### Session 2026-12-30
+
+- Q: Who is responsible for the accepted risks, and when are they reviewed? A: The maintainers of
+  the plugin, with every pull request. This also holds for the accepted risks of 001 and for the
+  missing red team for 002.
+- Q: Who answers a private report of a weakness? A: The maintainers.
+- Q: Which roles on GitHub count as "maintainer"? A: The project will have an official repository.
+  Until then, it stays in the repository of a personal account, where it is validated. The plan
+  therefore keeps the roles `admin` and `maintain`, which both exist in the official repository.
+- Q: Under which name does Maven Central know the namespace? A: Under `org.eclipse.csi`.

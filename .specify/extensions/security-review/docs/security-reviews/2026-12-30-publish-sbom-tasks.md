@@ -2105,3 +2105,6 @@ The review command can use two optional tools. Neither is installed in this proj
 3. The owner decides which roles count as maintainer, at the latest in T358 if the repository then
    belongs to a personal account (SEC-026).
 4. No finding is critical or high, so `/speckit-security-review-followup` is not needed.
+
+After this review, still on 2026-12-30, the owner agreed to all corrections and decided points 2 and
+3. The documents contain both. The rest of this report describes them as they were before.

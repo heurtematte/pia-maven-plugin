@@ -32,9 +32,10 @@ review reads this file first. Every review adds a row to the first table.
 
 ## Accepted Risks
 
-The owner has accepted these risks. A review counts a risk as active until its entry names the
-responsible person, the reason, the date of the next review and the event that ends it. In all four
-entries, the person and the date are still missing.
+The owner has accepted these risks. A review counts a risk as active until its entry names who is
+responsible, the reason, when it is reviewed next and the event that ends it. All four entries name
+them: the maintainers of the plugin are responsible and review the risks with every pull request
+(decision of the owner, 2026-12-30).
 
 | Risk | Entry |
 |---|---|

@@ -320,11 +320,11 @@ audience. The test PIA receives no request.
   documented as a good practice only.
   Sources: red team finding F-002, 2026-12-28; for the libraries, finding SEC-020 of the security
   review of the plan, 2026-12-29.
-  Responsible: **the owner has to name a person**. Next review: **the owner has to set a date**, at
-  the latest before the next release. The risk ends when the dedicated POM becomes a requirement, or
-  when Maven can run a goal without the extensions and the libraries that a project adds.
+  Responsible: the maintainers of the plugin, who review it with every pull request (decision of the
+  owner, 2026-12-30). The risk ends when the dedicated POM becomes a requirement, or when Maven can
+  run a goal without the extensions and the libraries that a project adds.
 - **AR-002**: On Jenkins, every job on the instance can get a token and publish for the project.
   Accepted until PIA accepts tokens limited to a folder. The documentation states this next to the
   Jenkins example (FR-019). Source: red team finding F-004, 2026-12-28.
-  Responsible: **the owner has to name a person**. Next review: **the owner has to set a date**, at
-  the latest before the next release.
+  Responsible: the maintainers of the plugin, who review it with every pull request (decision of the
+  owner, 2026-12-30).

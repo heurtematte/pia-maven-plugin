@@ -126,7 +126,8 @@ update of this action therefore needs a security review.
 | Review a change of the checks | A pull request that changes a workflow, a rule or a test is judged by its own version of them. Review these changes first |
 | Handle an alert for an indirect library | Dependabot cannot always propose a fix. Then set the fixed version by hand in the main POM |
 | Keep room for updates | Dependabot proposes no new version while 5 of its pull requests are open. Merge or close some of them first. Security updates have a limit of their own |
-| Answer a report of a weakness | GitHub shows a private report to the maintainers. **The owner has to name the person who answers it.** Only the newest version gets a correction, because a release comes only from `main`. Release the corrected version, publish an advisory on GitHub that names the bad versions, and add a note to the page of each of them. A weakness that the project finds itself in a published version goes the same way: an administrator describes it in a draft advisory, which is private, and the report of the review names it only when the corrected version is available. Maven Central never removes a version |
+| Review the accepted risks | The maintainers are responsible for them. Whoever approves a pull request also checks whether the change makes one of these risks larger, and whether the event that ends one has happened. The entry is then corrected. The page lists all four and where they stand: AR-001 and AR-002 of 001, AR-001 of 003, and the missing red team for 002 |
+| Answer a report of a weakness | The maintainers answer it. GitHub shows a private report only to administrators and, in an organization, to its security managers. It tells them about a new one only if they watch the repository, at least for "Security alerts". One of them adds the other maintainers to the report. Only the newest version gets a correction, because a release comes only from `main`. Release the corrected version, publish an advisory on GitHub that names the bad versions, and add a note to the page of each of them. A weakness that the project finds itself in a published version goes the same way: an administrator describes it in a draft advisory, which is private, and the report of the review names it only when the corrected version is available. Maven Central never removes a version |
 | Follow PIA | When a release of PIA changes its API or its threat model, compare the contract baseline with it. If they differ, change the constitution, the contract and the mock |
 
 ## Settings of the repository
@@ -181,7 +182,8 @@ Only one release runs at a time. Others wait and are not cancelled (`queue: max`
 for its authorization also blocks the next one.
 
 "Maintainer" means a person with one of the roles in `MAINTAINER_ROLES`, by default `admin` and
-`maintain`.
+`maintain`. In the repository of a personal account, only its owner has one of them. Everybody else
+who can push has the role `write`, so nobody could authorize a release there.
 
 ### Jobs
 
@@ -481,8 +483,8 @@ step 2. The run then stops with one of these reasons, and nothing has been sent 
 | Valid token | Maven Central refuses the credentials |
 | Access to the namespace | The account has no access to the namespace, and where the documentation explains how to get it |
 
-The name of the namespace is a setting of its own in `release.yml`, `CENTRAL_NAMESPACE`. The Eclipse
-Foundation can have registered `org.eclipse.csi` or its parent `org.eclipse`.
+The name under which Maven Central knows the namespace is a setting of its own in `release.yml`,
+`CENTRAL_NAMESPACE`. It is `org.eclipse.csi`.
 
 ### Settings for releases
 
@@ -524,8 +526,8 @@ It contains, so that any authorized maintainer can release (FR-040):
   no longer be completed;
 - the account at Maven Central: who can sign in, a second factor, access only to the namespace of
   the plugin if possible, and when its token expires and is renewed;
-- before a release: the comparison of the contract baseline with the current PIA, the accepted risks
-  and the dates of their reviews, the container image, the Maven plugins and the version of this
+- before a release: the comparison of the contract baseline with the current PIA, the accepted
+  risks, as with every pull request, the container image, the Maven plugins and the version of this
   plugin in `docs/examples/`, the choice of the number (FR-039), and the migration notes for a new
   major version;
 - the first release: the commit in `HISTORY_BEGINS`, after which the list of commits without an

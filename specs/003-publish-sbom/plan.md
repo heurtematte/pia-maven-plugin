@@ -69,8 +69,7 @@ SC-002). A dry run of a normal project takes seconds.
 from some kilobytes to about 2 GB. Several hundred sample builds, 66 failure cases from the red
 teams and 46 from the security review of this plan.
 
-No point is left as NEEDS CLARIFICATION. Two values for releases have a default that the owner still
-has to confirm, and some records still need a name and a date from the owner, see [Open
+No point is left as NEEDS CLARIFICATION. The owner decided the last points on 2026-12-30, see [Open
 points](#open-points).
 
 ## Constitution Check
@@ -97,9 +96,8 @@ Quality gates of the constitution:
   and [003](red-team-findings-2026-12-29.md) are on record. 002 matches the trigger category
   `multi_party` and has no report. This is an accepted risk, `[red-team-skipped]`, with the reason
   that the owner gave: "not needed". The security review of this plan has covered the workflows
-  of 002. Responsible: **the owner has to name a person**. Next review: **the owner has to set a
-  date**, at the latest before the next release. The risk ends when a red team report for 002 is on
-  record.
+  of 002. Responsible: the maintainers of the plugin, who review it with every pull request
+  (decision of the owner, 2026-12-30). The risk ends when a red team report for 002 is on record.
 - **Security review of this plan**: done on 2026-12-29, with 23 findings, none of them critical or
   high. Their corrections are part of this plan. A number such as SEC-001 names a finding. The
   report is the file `2026-12-29-publish-sbom-plan.md` in the folder
@@ -516,27 +514,32 @@ concern records and need no test:
 
 ## Open Points
 
-Nothing here blocks the code. The owner has to decide these points before the first release on Maven
-Central. If the repository belongs to a personal account, the point about the roles comes earlier,
-before the signing key is stored, because only one person there has a role that counts by default:
+No point is left for the owner, who decided the last four on 2026-12-30:
 
-| Point | Used until then |
+| Point | Decision |
 | --- | --- |
-| Who is responsible for each accepted risk, and on which date it is reviewed: AR-001 and AR-002 of [001](../001-secure-token-handling/spec.md#accepted-risks), AR-001 of [003](spec.md#accepted-risks), and the missing red team for 002 (see [Constitution Check](#constitution-check)) | All of them are reviewed before each release |
-| Who answers private reports of weaknesses (`docs/maintaining.md`, `SECURITY.md`) | GitHub shows them to the maintainers of the repository |
-| Which roles on GitHub count as "maintainer", for a release and for the approval of a pull request | `admin` and `maintain` |
-| Whether Maven Central knows the namespace as `org.eclipse.csi` or only its parent `org.eclipse`. The Eclipse Foundation can answer this | `org.eclipse.csi` |
+| Who is responsible for the accepted risks, and when they are reviewed: AR-001 and AR-002 of [001](../001-secure-token-handling/spec.md#accepted-risks), AR-001 of [003](spec.md#accepted-risks), and the missing red team for 002 (see [Constitution Check](#constitution-check)) | The maintainers of the plugin, with every pull request |
+| Who answers private reports of weaknesses (`docs/maintaining.md`, `SECURITY.md`) | The maintainers |
+| Which roles on GitHub count as "maintainer", for a release and for the approval of a pull request | The project moves to an official repository. `admin` and `maintain` both exist there, so they stay the default. Until then, the project is validated in the repository of a personal account |
+| Under which name Maven Central knows the namespace | `org.eclipse.csi` |
 
 The last two are settings of `release.yml`. For the approval of a pull request, the settings of the
-repository count as well ([People](contracts/ci-and-release.md#settings-of-the-repository)). What
-only a real platform can show is checked by hand ([contract](contracts/ci-and-release.md#tests)).
-One statement needs a trial on a real server earlier: that a job on GitLab CI finds and downloads
-the files of the build job with its job token, and gets no variables from the build job
-([R24](research.md)). It was read in GitLab's source code. Step 4 of the implementation tries it on
-a private GitLab project without a paid plan that exists only for this trial. No version of the
-plugin is on Maven Central at this point, so this run ends when Maven does not find the plugin. The
-files that have arrived and the names of the variables in the job already show the result. It is
-written into R24, in place of the sentence that this was not tried.
+repository count as well ([People](contracts/ci-and-release.md#settings-of-the-repository)).
+
+In the repository of a personal account, only its owner has one of the two roles, so nobody else
+could authorize a release. The settings for releases, the signing key and the first test version
+therefore wait for the official repository. If the project needs a test version earlier, the owner
+first adds the role `write` to the setting, until the move. The code does not wait for the move.
+
+What only a real platform can show is checked by hand
+([contract](contracts/ci-and-release.md#tests)). One statement needs a trial on a real server
+earlier: that a job on GitLab CI finds and downloads the files of the build job with its job token,
+and gets no variables from the build job ([R24](research.md)). It was read in GitLab's source code.
+Step 4 of the implementation tries it on a private GitLab project without a paid plan that exists
+only for this trial. No version of the plugin is on Maven Central at this point, so this run ends
+when Maven does not find the plugin. The files that have arrived and the names of the variables in
+the job already show the result. It is written into R24, in place of the sentence that this was not
+tried.
 
 The research also lists the [points where a specification is not
 exact](research.md#points-where-a-specification-is-not-exact) and how the plan reads them.
