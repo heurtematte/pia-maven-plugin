@@ -15,10 +15,24 @@ three. Requirement numbers without a prefix belong to specification 003.
 - With real Maven builds, small throwaway plugins and programs, servers on `127.0.0.1`, and invented
   tokens and keys. No SBOM, token or build result was sent to a real PIA, a CI platform, Maven
   Central or GitHub Packages. Statements about these come from their documentation, their source
-  code or public data, never from a trial of our own.
+  code or public data, never from a trial on a real installation.
 - A second, independent pass tried to refute the results. Its corrections are included.
 - At the end, the complete design was built once as a trial plugin, which is not part of the
   project. Its 186 samples with more than 550 Maven builds passed with each of the three pairs.
+- The security review of this plan changed several rules. They were tried in the same way, and all
+  these trials ended without a failure:
+  - The rules for POMs (R2 to R5): 211 samples with 750 builds. The 132 samples that touch these
+    rules ran with each of the three pairs.
+  - The connection, the proxy and unforeseen errors (R12 to R18): 206 samples with 621 builds, of
+    which 43 samples ran with each of the three pairs, 864 cases of a proxy and 210 builds with an
+    injected error.
+  - The release (R29 and R30): 331 Maven runs, 58 POMs, of which 53 were wrong, and 83 runs of the
+    whole workflow with local servers in the place of GitHub and Maven Central.
+  - The documented publication jobs (R24): 842 builds, and 26 cases of the download on GitLab CI in
+    five shells, with a local server in the place of GitLab.
+- No trial used a running GitHub, GitLab or Jenkins, a real product for a proxy, Windows or macOS.
+  In the trials of the publication jobs, local servers without TLS took the place of the
+  repositories.
 - Trials prove that a design is possible. They do not replace the tests of the plugin, which repeat
   the important ones permanently (R25).
 
@@ -135,7 +149,9 @@ small listener in front of Maven's own `ExecutionListener`. It needs no Maven ex
   plugin, by the class name of its `InvocationHandler`, and otherwise adds one. The first listener
   that Maven calls at the end does the work and leaves a mark. Any other one finds the mark and does
   nothing.
-- Each entry contains the version of the plugin. Two versions in one build are refused.
+- Each entry contains the version of the plugin, and whether its execution takes part. Two versions
+  in one build are refused. The listener compares the versions before it reads anything else of the
+  entries. The keys of these two values keep their names and types in every later version.
 
 **Rationale**:
 
@@ -146,6 +162,9 @@ small listener in front of Maven's own `ExecutionListener`. It needs no Maven ex
 - A module can add a dependency to the plugin. Maven then loads the plugin twice, each time with its
   own static fields and its own classes (S07). An object of one class loader cannot be cast in the
   other one.
+- A later version of the plugin can write its entries in another form. In a trial, the listener read
+  them first and failed with an unexpected error, instead of naming both versions. A unit test hands
+  such entries to the listener, because the first release has no second version to try.
 
 **Remaining risk**: In a parallel build, another plugin could replace Maven's listener at the very
 moment at which the last execution of this goal adds its own, and ours would be lost. Nothing would
@@ -167,10 +186,16 @@ publication job with a direct call avoids it.
 ### R3. Where a configured value comes from
 
 **Decision**: For every option that the POM sets, the plugin asks Maven's model in which POM it was
-written (`InputLocation`) and compares this with the source of the project's original model. The
-same source means "own POM", and another source means "inherited". A value of the command line is a
-`-D` property: the plugin reads the user properties of the session and then its system properties.
-The place, a POM and a line, is shown with the address and the audience and in every problem report.
+written (`InputLocation`) and compares this with the POM in which the `artifactId` of the project is
+written. No project can inherit its artifactId, so this is always the project's own POM. The same
+source means "own POM", and another source means "inherited". If neither the value nor the
+`artifactId` has a place, the origin is unknown. The publication then fails only where the origin
+decides: for the name or the version of a selected SBOM that the command line does not give, and for
+an entry, or its `file`, in the list of a module. The path and the folder of a project come from the
+same place as its `artifactId`. If this is not an existing file, those count that Maven itself has
+(`MavenProject.getFile()` and `getBasedir()`). A value of the command line is a `-D` property: the
+plugin reads the user properties of the session and then its system properties. The place, a POM and
+a line, is shown with the address and the audience and in every problem report.
 
 **Rationale**:
 
@@ -195,8 +220,27 @@ The place, a POM and a line, is shown with the address and the audience and in e
   in the system properties of the session. Without this second look, a dry run that is switched on
   there would be ignored if a POM sets the option to `false`.
 - A property such as `pia.productName` in the `<properties>` of a POM sets the option without an
-  element. Its location is known in the same way. For a property in `settings.xml`, Maven gives no
-  location, and the plugin treats it like an inherited one.
+  element. Its location is known in the same way.
+- A property in an active profile of `settings.xml` wins over the POMs. Maven gives it no location
+  or, if a POM sets the property too, the location of this POM. In a trial, an SBOM was published
+  under the name from `settings.xml`, while the log showed the line of the POM with another name.
+  The plugin therefore looks in the active profiles of `settings.xml` first
+  (`MavenProject.getInjectedProfileIds()`, key `external`). It treats such a value like an inherited
+  one and names the profile. If the value hides a product name or a version of the project's own
+  POM, the publication fails, because Maven no longer tells the project's own value. The command
+  line, or an element in the project's own POM, avoids this.
+- If an inherited element sets the product name or the version, Maven does not look at the property
+  `pia.productName` or `pia.productVersion` in the project's own POM. The plugin ignores the element
+  (FR-010), so it has to read this property itself. Without this, the project's own name was lost.
+- The Flatten Maven Plugin, which Maven's own guide recommends for `${revision}`, replaces the
+  original model of the project by one without places, and the POM file as well. The place of the
+  `artifactId` in the effective model stayed right.
+- The Maven Bundle Plugin can name a POM file in another folder, such as `target`. Maven then also
+  names this folder as the one of the project. In a trial, the plugin did not find an SBOM that was
+  there, and it sent the one of a skipped module.
+- A POM in another notation than XML, or a model that another plugin has replaced, can have no
+  places at all. Refusing every project of this kind made a correct build fail. Only stand-ins were
+  tried here: none of the 140 plugins whose files were searched replaces the effective model.
 - A plugin that is configured only in `pluginManagement` is found there, also for a direct call.
 - If no POM names the plugin, the model has no entry for it. This is how the goal recognizes the
   situation of Story 3, scenario 4.
@@ -207,31 +251,46 @@ The place, a POM and a line, is shown with the address and the audience and in e
   profiles, parents and properties.
 - *Comparing the value with that of the parent*: it cannot tell a repeated value from an inherited
   one.
+- *Taking the source of the project's original model for its own POM*: right in the 17 situations,
+  but wrong after the Flatten Maven Plugin. Every value in the project's own POM then counted as
+  inherited, and the plugin ignored its product name.
 
 ### R4. Which project is the root project
 
-**Decision**: For every build, Maven names a top-level project
-(`MavenSession.getTopLevelProject()`). The list of the root project applies only if the plugin finds
-no other POM that names this project as a module, directly or in a profile. It looks at the POM
-files of the other projects that Maven has read for this build (`MavenSession.getAllProjects()`), at
-the `pom.xml` files in the folders above and at the local parent POMs. If one of them names the
-project, only the selections in the modules' own POMs count (FR-014).
+**Decision**: The list of the root project applies only if both conditions are met:
+
+- The build contains the project in which Maven was started
+  (`MavenSession.getTopLevelProject().isExecutionRoot()`).
+- No other POM names this project as a module, directly or in a profile. The plugin looks at the
+  local parent POMs and at the `pom.xml` files in the folders above. For a parent POM, the modules
+  of its effective model count too, because Maven has replaced the properties there. If a `<module>`
+  names a folder without a `pom.xml`, the plugin compares the folders.
+
+Otherwise, only the selections in the modules' own POMs count (FR-014). For every project, the path
+and the folder are those of R3.
 
 **Rationale**: Maven treats a module that is started in its own folder as the root of the build, and
-gives it the inherited list. 17 layouts were tried with Maven 3.9.0 and 3.10.3, among them a start
-in the folder of a module, `-pl`, `-N`, `-rf`, `-f`, a nested aggregator, a root project in a folder
-next to its modules, a module that only an inactive profile declares, and a release checkout inside
-the `target` folder of another project. In these 17 layouts, the folders above and the local parent
-POMs were enough. They were not enough for an aggregator in a folder next to its modules that is not
+gives it the inherited list. If `-pl` or `-rf` leaves out the project in which Maven was started,
+Maven names the first project of the limited build as the top-level project, but without the mark
+for the execution root. 17 layouts were tried with Maven 3.9.0 and 3.10.3, among them a start in the
+folder of a module, `-pl`, `-N`, `-rf`, `-f`, a nested aggregator, a root project in a folder next
+to its modules, a module that only an inactive profile declares, and a release checkout inside the
+`target` folder of another project. In these 17 layouts, the folders above and the local parent POMs
+were enough. They were not enough for an aggregator in a folder next to its modules that is not
 their parent, if the build is limited with `-pl ../api`. In a trial with the three pairs, `api` then
-published an SBOM that only its parent POM selects. The projects that Maven has read for the build
-show that `api` is a module.
+published an SBOM that only its parent POM selects. The missing mark shows that `api` is a module.
+The path that Maven gives for the POM of a project (`MavenProject.getFile()`) is not enough, because
+the Flatten Maven Plugin and the Maven Bundle Plugin point it to another file. With this path, a
+module that was started alone counted as a root project and published an SBOM that only its parent
+selects.
 
 **Alternatives considered**:
 
 - *The first project in the build order*: a parent in a subfolder is built before the root project.
 - *Maven's mark for the execution root alone*: a module that is started in its own folder also has
   it.
+- *Comparing with the POM files of all projects that Maven has read for this build*: it gave the
+  same answers as the mark, with more code.
 - *The folder with `.mvn`*: many projects have none.
 
 ### R5. How the options behave
@@ -248,6 +307,14 @@ show that `api` is a module.
   and an element that occurs twice in one `<sbom>`. This goes further than the specification.
   Maven's model does not contain a path that stands next to another element, so the plugin cannot
   refuse it.
+- The prefix `pia.` is reserved in POMs and in `settings.xml` too, from the first version on,
+  because a later reservation would be an incompatible change. A property there that sets no option
+  leads to a warning, and so does an unknown element in a project in which the goal does not run. A
+  refusal would go too far: a POM can already contain a property such as `pia.version` that has
+  nothing to do with the plugin. The warning does not say that the property has no effect, because a
+  POM can use it, as in `<enabled>${pia.enabled}</enabled>`.
+- The known names come from the descriptor of the plugin (`Parameter.getExpression()`), so the code
+  has no second list of them.
 - Options that are also meant for the command line, such as the product name, are ordinary options.
   They are not declared as read-only.
 - All `-D` names start with `pia.`. The CycloneDX Maven plugin shows why: its property `outputName`
@@ -256,11 +323,12 @@ show that `api` is a module.
 **Rationale**: For a boolean option, Maven converts every text except `true`, in upper or lower
 case, to `false`. It silently uses the default if the property of a number is undefined. For an
 unknown element, it only prints a warning: with `<skipp>true</skipp>`, the publication would not be
-skipped. An unknown element inside `<sbom>` or a text in place of a number would make Maven fail
-before the goal starts, even in a build that skips the publication or has not enabled it (FR-004). A
-read-only parameter would make Maven print "must not be used in configuration" even if it is set
-correctly on the command line. The comparison uses the options of all goals, so that a later goal
-can share the configuration of the plugin (Principle III).
+skipped. For a misspelled property in a POM, such as `pia.skpi`, it says nothing at all. An unknown
+element inside `<sbom>` or a text in place of a number would make Maven fail before the goal starts,
+even in a build that skips the publication or has not enabled it (FR-004). A read-only parameter
+would make Maven print "must not be used in configuration" even if it is set correctly on the
+command line. The comparison uses the options of all goals, so that a later goal can share the
+configuration of the plugin (Principle III).
 
 **Alternatives considered**: *Boolean parameters* are the convention, but they hide the mistakes
 that Story 3, scenario 6, has to find. The generated documentation names the two valid values
@@ -358,8 +426,9 @@ piece while it is sent.
   MB (stated in its source code and in PIA's threat model). The sum therefore stays small.
 - For a file of 50 MB, the upload needed a heap of 80 MB. It needed 224 to 256 MB when the complete
   request was built first.
-- One technical limit remains: an array in Java holds about 2 GB. A larger file gets its own
-  message.
+- Two technical limits remain: an array in Java holds about 2 GB, and the file has to fit into the
+  memory of Maven. Each has a message of its own. The second one says how to give Maven more memory,
+  because Maven alone would only print "Java heap space".
 
 **Alternatives considered**:
 
@@ -482,7 +551,7 @@ plugin sets everything that matters instead of trusting the defaults:
 | Version | HTTP/1.1 only | With HTTP/2, the client sent a POST again after the server had closed the connection politely (GOAWAY) |
 | Redirects | Never | This is the default, but a reader and a test can see it |
 | Client | A new one for each call | No upload depends on a connection that the server is just closing |
-| `Authenticator` | Never | With one, Java 17 and 21 remove the `Authorization` header from the request |
+| `Authenticator` | Never | With one, Java 17 and 21 remove the `Authorization` header from the request. It also sent the password to a proxy that offered Digest, and a wrong password four times |
 | `User-Agent` | `pia-maven-plugin` | The default shows the exact version of Java |
 | Answer | At most 64 KiB are read | An endless answer filled the memory |
 | TLS and host name | Own context, explicit check | R15 |
@@ -508,10 +577,14 @@ Java clears its memory.
 client does this once the connection is complete, including TLS, and before it writes the first byte
 of the request.
 
-- The client never asked: nothing was sent. The plugin then locks the body, so that a late thread
-  can no longer start.
+- The plugin tries to lock the body, in one atomic step. If this succeeds, the client has never
+  asked and can no longer do so: nothing was sent.
 - The client asked, and there is no complete answer: the outcome is unknown.
 - The client asks a second time: this is refused, so the JDK cannot repeat the upload by itself.
+
+Each request has a wrapper of its own. If the plugin makes a call once more, for a login at the
+proxy (R16) or after a missing connection (R14), the body of the earlier request stays locked for
+ever.
 
 **Rationale**:
 
@@ -545,7 +618,8 @@ understand it, and it would only make one rare message more exact.
 - The plugin enforces both itself: it starts the call in the background, waits, and cancels it.
 - It makes at most 3 attempts, with pauses of 3 and 10 seconds, and only if there was no connection.
   It does not try again after a certificate that cannot be verified or a 407 of the proxy, because
-  the result would be the same.
+  the result would be the same. If the plugin answers a 407 with a login (R16), this second call
+  belongs to the same attempt and shares its limit for the connection.
 
 **Rationale**:
 
@@ -573,7 +647,14 @@ asks explicitly for the check of the host name.
 `jdk.internal.httpclient.disableHostnameVerification`, and another plugin that replaces the default
 TLS context of the Java process. In both trials, the token went to the wrong server. With the
 settings above, the connection was refused. A certificate authority of a company still works through
-`javax.net.ssl.trustStore`.
+`javax.net.ssl.trustStore`. Each of the two settings has a test that fails without it (R25).
+
+**How the plugin recognizes a refused certificate**: by the type of an exception in the chain of
+causes, `CertificateException`, `CertPathBuilderException` or `CertPathValidatorException`, never by
+its text. The JDK also reports an `SSLHandshakeException` if the server closes the connection, so
+this type alone counts as a lost connection. The types do not tell the reasons apart: a trust store
+with a wrong password looked like a certificate for another host. The message therefore names all of
+them.
 
 **Not covered**: Three deliberate settings of the Java process together, among them a changed
 security file, allow a connection without any certificate. Whoever can set them controls the job
@@ -586,8 +667,32 @@ has no effect any more.
 
 **Decision**: The plugin asks Maven's repository session for the proxy. Maven has then already
 applied `nonProxyHosts` and decrypted the password. If there is none, the plugin tells the client
-explicitly to use none. A loopback address never uses a proxy. If the proxy has a user name, the
-plugin sends it the header for Basic authentication.
+explicitly to use none. A loopback address never uses a proxy.
+
+The first request of each attempt contains no login for the proxy. If the proxy answers 407, the
+plugin reads which methods of login it offers. The first row that fits decides:
+
+| Situation | What the plugin does |
+| --- | --- |
+| It has already sent the login in this attempt | It stops |
+| The proxy does not offer Basic | It stops |
+| Maven's settings name no user for this proxy | It stops |
+| The property `jdk.http.auth.tunneling.disabledSchemes` is set and contains `Basic` | It stops |
+| The property is not set, and the proxy also offers Digest or NTLM | It stops |
+| Any other | It makes the call once more, with the login for Basic and a new body. The login is encoded in ISO-8859-1, as Maven itself does it. If Maven has no password, the plugin sends an empty one. Both calls are one attempt |
+
+If it stops, it sends no password again and does not make another attempt. The
+[message](contracts/messages.md#a-proxy-that-asks-for-a-login) names the reason and what helps.
+
+**The property**: The JDK switches Basic off for HTTPS, with the value `Basic` in its own file
+`conf/net.properties`. This file does not count here: the property is set only if it is a system
+property of the Java process. Its value is a list separated by commas, and upper and lower case make
+no difference. Before the plugin asks for the first token, it looks up the proxies for PIA and for
+the token service. If Maven names a user for one of them, and the property is not set, the plugin
+sets it to an empty text, creates an empty body with `HttpRequest.BodyPublishers.ofString("")`, and
+removes the property again. This call makes the JDK read the property, which it does only once.
+Basic therefore stays allowed for this HTTP client until the Java process ends. Nothing changes for
+`HttpURLConnection` and the downloads of Maven. A dry run does not touch the property.
 
 **Rationale**:
 
@@ -598,15 +703,27 @@ plugin sends it the header for Basic authentication.
 - For an address with HTTPS, the proxy sees only the name of the host, never the token. For plain
   HTTP it would see everything. Only a loopback address can use plain HTTP, and it never uses the
   proxy.
-- The JDK switches Basic off for HTTPS (`jdk.http.auth.tunneling.disabledSchemes`). If the user has
-  not set this property, the plugin empties it before it uses the first class of the client, also
-  before it builds a request or a body, and removes it directly afterwards. Maven itself sends the
-  same password to the same proxy in the same way.
-- If another plugin has used the client earlier in the same Maven run, this comes too late, and the
-  proxy answers 407. The message then names the property to set.
+- With Basic, everyone who can listen between the job and the proxy can read the password. With
+  NTLM, it is often the password of an account in the directory of a company. Maven 3.9.0, 3.9.16
+  and 3.10.3 send no login before the proxy asks for one, and use Digest if the proxy offers it in a
+  header of its own. The plugin cannot use Digest or NTLM, so it does not log in there.
+- A user who accepts this risk sets the property to a value without `Basic`, for example an empty
+  one. The plugin then uses Basic also next to Digest or NTLM.
+- If another plugin has used the client earlier in the same Maven run, emptying the property comes
+  too late, and Java leaves out the login without a word. The plugin cannot see this. After the
+  second 407, the message names the property.
+- 864 cases, 16 offers of methods with a right, a wrong and no login, six values of the property, on
+  Java 17, 21 and 25: the proxy received a password only where the table allows it, and never the
+  token. The trials used a proxy of their own, no real product.
 
 **Not supported**: SOCKS, a proxy that is itself reached with TLS, and the methods Digest, NTLM and
 Kerberos. See "Points where a specification is not exact".
+
+**Alternatives considered**: *Sending the login in the first request*, as an earlier form of this
+plan did: it saves one call, but gives the password in readable form also to a proxy that offers a
+safer login. *Digest and NTLM*: the JDK offers them only through its `Authenticator` (R12). *Never
+emptying the property*: this would be simpler, but every user of a proxy with a login would have to
+set it. Without it, the JDK removed the header with the login in every form that was tried.
 
 A status 407 has two meanings, which R13 separates. If the client never asked for the body, the
 proxy has refused, and no server has received the token. Otherwise it is the answer of a server. The
@@ -627,7 +744,8 @@ local checks. A dry run makes it too (FR-018).
 **Rationale**: 89 runs with 68 different values were searched for the token, also in hexadecimal
 output. 14 values printed it, and the rule finds all of them. Values such as `ssl` or `requests`
 print no token and stay allowed, so that a connection can still be examined. The rule follows the
-condition in the source code of the JDK.
+condition in the source code of the JDK. The same two values, `headers` and `all`, also print the
+login of a proxy.
 
 **Limits**: The JDK reads these switches once. If another plugin set one and removed it again
 earlier in the same Maven run, it stays active and cannot be seen. The same is true for a debugger.
@@ -651,7 +769,11 @@ is cleaned before it is shown:
   piece of 12 characters of the token, even if the server has changed its form.
 
 No exception of the JDK or of a library is attached to an exception of the plugin, and the message
-of such an exception is not shown.
+of such an exception is not shown. The goal and the listener also catch every error that nobody has
+foreseen, including a lack of memory. They show only the step, the class of the error and the place
+in the code of the plugin, never its text. An error in a thread of the HTTP client arrives as the
+cause of another exception, so the plugin looks for it there. An exception in such a thread stays a
+call without a complete answer.
 
 **Rationale**:
 
@@ -663,6 +785,16 @@ of such an exception is not shown.
   or its readable part with an e-mail address. The rule with 12 characters found 8 of 9 changed
   copies and kept 6 of 6 useful texts. The ninth was a new encoding of the complete header.
 - Several exceptions of the JDK contain the value of a header or the text of the server.
+- When nothing caught an unforeseen error, Maven printed its complete text at the end of the
+  session, with an invented token in it, and without "BUILD FAILURE". The warning about an unknown
+  result and the summary were missing (FR-028, FR-030). With the protection, 114 runs with such
+  errors at eight places showed neither the text nor the token.
+- For a mistake in the code, the class alone did not help. "NullPointerException" together with the
+  class, the method and the line did, and a line of the code contains no data.
+- After a lack of memory, there may not be enough left for the message. The plugin therefore keeps a
+  reserve of 1 MB, and gives back this reserve and the contents of all SBOMs first. Without the
+  reserve, the message was missing in 11 of 15 runs in which another part of the process kept the
+  memory full. With it, all 15 were complete.
 
 **Printable names** (FR-016): PIA uses the Python function `str.isprintable()`. The same rule exists
 in Java, but each version of Java and of Python knows other new characters. The plugin leaves such a
@@ -783,34 +915,114 @@ for the name of a protocol.
 ### R24. The documented publication job
 
 **Decision**: The examples for the CI platforms and the parent POM are real files in
-`docs/examples/`. The documentation shows them, and the tests use them. The
-[contract](contracts/publication-job.md) defines what each of them has to do.
+`docs/examples/`. The documentation shows them, and the tests use them. Everything that Maven needs
+in the publication job, apart from the SBOMs, lies in the `.mvn` folder next to the POM with which
+it starts. The [contract](contracts/publication-job.md) defines what each example has to do.
 
-**Rationale**: Nobody would notice a mistake in an example that is only text, and most of the
+**Rationale**: Nobody would notice a mistake in an example that is only text, and many of the
 failure cases of the red teams concern these examples. The trials showed traps that a reader cannot
 see:
 
-- A POM in a subfolder still loads the `.mvn` folder of the checkout. Only an own `.mvn` folder next
-  to the POM prevents this, and Git stores it only if it contains a file.
+- Fixed coordinates and a new local repository do not decide which plugin runs. Maven also asks the
+  repositories that a POM or a parent POM names, and asks them before Maven Central. A repository in
+  a parent POM supplied another plugin under the same coordinates, and it could read the token
+  variable. Maven gave no warning. Settings that only name Maven Central first did not help: when
+  Maven Central did not answer, the other plugin ran again. With a mirror for `*`, the job stopped
+  instead.
+- When this mirror left a repository out, for example the one with the parent POM, the other plugin
+  ran again. Maven's group filter prevents this. It has no effect and gives no warning if its folder
+  is relative or its file is missing. In the settings file, `${user.dir}` names the folder for all
+  three versions of Maven. On the command line and in `.mvn/maven.config`, Maven 3.9.0 did not
+  replace this expression.
+- The profile with the options for the filter and the checksums has to stand in `<activeProfiles>`.
+  When only `activeByDefault` in the profile made it active, Maven 3.9.0 and 3.9.16 asked its
+  repositories but ignored these options. Another plugin then ran in spite of the filter or the
+  list, without a warning. With another activation, such as the version of Java, Maven 3.10.3 did
+  the same.
+- A mirror for exactly the ID `central` in `conf/settings.xml` of the Maven installation came before
+  the mirror for `*`, and the other plugin ran. It no longer did when the command named the file of
+  the job with `--global-settings` too.
+- GitHub Packages, too, supplied every file that Maven Central did not have. Another plugin under
+  the same number ran without a warning, also with strict checksums, because these come from the
+  same server. Only checksums in the checkout, which Maven has to compare, stopped it. As long as
+  the list named only the plugin, Maven compared nothing and said nothing in three cases: with a
+  relative folder, without a line for the version in use, and with a file `checksums.sha256` instead
+  of `checksums.sha1`. With a complete list and the option `failIfMissing`, Maven stops if a line or
+  the list is missing. Maven writes the list itself, and it was the same with all three versions.
+- The complete list does not replace the group filter. When GitHub Packages offered another
+  extension under the coordinates of the project's own one, Maven wrote this extension into the
+  list, and the job then ran it. With a filter that allows only the group of the plugin from there,
+  the right extension ran.
+- A POM in a subfolder still loads the `.mvn` folder of the checkout. Only a `.mvn` folder next to
+  the POM prevents this, and only if Maven is started there. With `--file=publish/pom.xml`, the
+  start script of Maven looks for the folder from the current folder on.
+- Maven looks for this folder above the checkout too. If the checkout lay below the files of the
+  build job and had no `.mvn` folder of its own, Maven loaded the one of the build job, with its
+  extension and its Java agent. A `.mvn` folder in the folder in which Maven is started prevents
+  this. The settings file of the job lies in it, so the folder exists in every checkout. If somebody
+  forgets this file, Maven stops.
 - Maven 3.10 also loads `~/.m2/extensions.xml`. A new local repository is therefore not enough on a
   computer on which a build has run.
-- The variables `MAVEN_ARGS`, `MAVEN_OPTS` and `JAVA_TOOL_OPTIONS`, and `MAVEN_REPO_CENTRAL` from
-  Maven 3.10 on, change what Maven runs or where it downloads the plugin.
+- One variable is enough to change what Maven runs. A Java agent in `MAVEN_OPTS`,
+  `MAVEN_DEBUG_OPTS`, `JAVA_TOOL_OPTIONS` or `JDK_JAVA_OPTIONS` ran next to the documented command.
+  `--settings` in `MAVEN_ARGS` won over the one in the command, and `MAVEN_BASEDIR` over the `.mvn`
+  folder of the checkout. `MAVEN_REPO_CENTRAL`, which Maven 3.10 reads, had no effect next to the
+  mirror. A `MAVEN_OPTS` with `-Dmaven.repo.local`, as in GitLab's own examples, replaced the new
+  local repository, and the plugin from the folder of the build ran. The same option on the command
+  line wins.
 - `git status` in a folder with unpacked files ran a command from their `.git/config`.
+- `find` with `\;` at the end of its command reported success although a copy had failed, and Maven
+  was called. With `{} +`, the job stopped.
 - By its documentation, GitLab unpacks the files of the build job over the checkout.
+- By its source code (commit `a62b0fe` of 2026-12-29), GitLab accepts a report of the type `dotenv`
+  that a running job uploads with its job token (`CI_JOB_TOKEN`), also if the configuration of the
+  job declares none. It then gives these variables to every job that takes the files of this job,
+  and they win over those in `.gitlab-ci.yml`. The build could thus set `MAVEN_ARGS` or `LD_PRELOAD`
+  in the job that can obtain the identity token. A job that names the build job with
+  `artifacts: false` gets neither its files nor its variables. The example therefore fetches the
+  archive itself. This was not tried on a real server.
+- By the same source code, a job can read the list of the jobs of its own pipeline and download the
+  archive of one of them by its number (`GET /jobs/<number>/artifacts`), with its job token and
+  without a paid plan. The address that contains the project
+  (`GET /projects/<id>/jobs/<number>/artifacts`) needs a paid plan for such a token, and it can
+  redirect. In the trials, `curl --location` sent the job token to the address of a redirect too.
+- By the same source code, code of the build job can start another pipeline on a protected branch
+  with its job token. Such a pipeline has the source `pipeline`, which PIA does not accept.
+- Every global setting of a GitLab pipeline, such as `before_script`, also applies to the
+  publication job, unless this job has `inherit` with `default: false` and `variables: false`.
+- A script that writes the token into a file left this file behind when Maven failed, and when the
+  job was ended with a signal. One `trap` for the end of the script was not enough in dash and in
+  BusyBox. A single `trap` for the end and the signals deleted the file, but the script then went
+  on.
 - On Jenkins, a pull request from the same repository runs its own Jenkinsfile, even if forks are
   not trusted. This was read in the source code. The job must therefore discover no pull requests
   from the same repository.
+- `unstash` of Jenkins wrote through links in the stash, into the checkout and into the home folder.
+  Since Jenkins 2.565 and 2.555.3 (LTS), only the controller refuses such links by default, and an
+  agent does not. With `-Dhudson.FilePath.ALLOW_UNTAR_SYMLINK_RESOLUTION=false`, the agent refused
+  the stash. This was tried with the program files of Jenkins 2.580.3, not on a running instance.
 - With Maven 3.9.16 and 3.10.3, the goal that copies the SBOM of a staged release kept an older copy
-  with the same version until the option `mdep.overWriteReleases` was set.
+  with the same version in the target folder, until the option `mdep.overWriteReleases` was set. A
+  new folder needs no such option.
+- If the job calls this goal in the checkout, Maven also asks the repositories of the POM. The one
+  with the parent POM supplied the SBOM of an attempt that was given up. In a folder without a POM,
+  Maven asks only the repositories of the settings. These must not name the repository of the parent
+  POM either: with the settings for this repository, the job copied the SBOM that was given up,
+  because the filter file did not lie in the new folder.
 - This goal needs no project, so Maven runs it only once, in the root project. A single call for all
   modules copied one SBOM, left an abandoned one in the folder of a module, and still ended with
   success. With one call for each module, all SBOMs arrived, and a missing one stopped the job.
 
+**What is not proven**: No example has run on a real CI platform. The statements about GitLab,
+GitHub and Jenkins come from their documentation and their source code. What `unstash` does was also
+tried, see above. `docs/release.md` lists what a maintainer has to try there.
+
 **Why the examples contain a copy step**: FR-033 asks that nothing but the SBOMs reaches the folder
 in which Maven runs. The step takes regular files named `bom.json` from the folder in which the
-files of the build job were unpacked. It consists of a few commands in the CI configuration. The
-publication itself needs no script (Principle II, SC-006).
+files of the build job were unpacked. It consists of a few commands in the CI configuration. On
+GitLab CI, they also fetch the files. If a job needs the group filter, one more command checks that
+its files exist. The upload itself needs no script (Principle II, SC-006). The plan records this as
+entry 6 under "Complexity Tracking" in [plan.md](plan.md).
 
 **Alternatives considered**:
 
@@ -818,6 +1030,20 @@ publication itself needs no script (Principle II, SC-006).
   specification has such an option. It can be proposed later.
 - *A ready-made action for GitHub or a component for GitLab*: one more product to maintain and to
   trust.
+- *The normal way of GitLab to hand over the files*, with a rule that the build job declares no
+  `dotenv` report: the rule does not bind the code of the build, see above.
+- *The package registry of GitLab as a place for the files of the build job*: it works on every plan
+  too, but every job of the project that can write there can replace them, and somebody has to
+  delete them.
+- *A settings file in a folder `publish` of every project, with the options for the filter and the
+  checksums on the command line*: the job then has to create an empty `.mvn` folder in some
+  projects, the command needs six long options with an absolute folder, and this folder is another
+  one for the dedicated POM.
+- *A list with only the two checksums of the plugin*: it is shorter, but Maven says nothing if it is
+  not used, see above.
+- *Refusing a POM that adds a library to the plugin*: the plugin starts only after Maven has loaded
+  this library, so the refusal can come too late. The documentation names it instead (AR-001 of
+  001).
 
 ## Testing the plugin
 
@@ -854,6 +1080,16 @@ No further library for assertions, mocks or HTTP is needed.
 - The ports of the mock are reserved before the sample builds, by the goal `reserve-network-port` of
   the `build-helper-maven-plugin`. A port that a hook chooses comes too late for the environment
   variables of a sample.
+- No code of the plugin exists only for a test. An error that nobody has foreseen is provoked from
+  outside. In a unit test, the console or the source of the tokens throws it, with an invented token
+  in its text (SEC-015a before the first upload, SEC-015b). The package `maven` supplies both
+  through interfaces. For the goal, a project that throws such an error takes the place of the real
+  one (SEC-015a). In a sample, an empty library takes the place of `jackson-core` in the plugin
+  (SEC-015a), or an SBOM of 300 MB meets a Maven with little memory (SEC-015c).
+- The samples for R3 and R4 use the real Flatten Maven Plugin with `${revision}`, for FC-34 in both
+  repositories, and the real Maven Bundle Plugin. Both run in the same Maven run as the goal,
+  because a direct call in a separate job is right without the protections too. A unit test with a
+  model of Maven covers a model without places, a replaced model and a project without a file.
 
 **Rules that keep the tests honest**, each one learned from a trial:
 
@@ -866,15 +1102,32 @@ No further library for assertions, mocks or HTTP is needed.
 | The mock answers by the contract baseline of the constitution unless a test asks for something else | A mock that always answers 200 proves little |
 | The mock makes its checks in the order in which PIA makes them, which was measured with a copy of the structure of PIA's endpoint | A request with several faults would get another status than from PIA |
 | The search for the token and the credential also looks for pieces of 16 characters, for their forms in Base64, in archives and in the names of files | A token inside a JAR, or a part of one, was not found |
+| Each sample that shows a protection of the documented jobs also runs once without it. Foreign extensions are compiled for Java 8 | Maven 3.9.0 passed over an extension with newer class files without a word, so the sample also succeeded without the protection |
+| A unit test catches a lack of memory itself, not with `assertThrows` | JUnit throws an `OutOfMemoryError` on, and the process of all unit tests ended |
+
+**Protections that an ordinary test does not prove**: A server with a throwaway certificate is
+refused, and a cut connection gives the right result, even if one of these protections is missing.
+Each of them therefore has a test that fails without it:
+
+| Protection | The test |
+| --- | --- |
+| Check of the host name (R15) | A server has a certificate for another host, from an authority that the test trusts. The property `jdk.internal.httpclient.disableHostnameVerification` is `true` |
+| TLS context of the plugin (R15) | The default TLS context of the Java process has been replaced by one that accepts every certificate |
+| Body that is handed out only once (R13) | The connection is cut after the body. The property `jdk.httpclient.enableAllMethodRetry` is `true` |
+
+Java reads both properties only once. Surefire therefore gives them to the process of all unit tests
+from the start (`argLine`). Each of the three tests first makes the call with a client that has only
+default settings, which has to reach the wrong server or to send the SBOM twice. The test thus also
+fails if a property is missing, or if a later JDK ignores it.
 
 **Which version of JUnit**: The 38 tests of the prototype pass with 5.14.5 and with 6.1.3. The plan
 keeps the proposed version 5, which is still maintained. Version 6 has the same programming
 interface and also needs Java 17. Dependabot will propose it as a major version, and the maintainers
 can then accept it by changing one property.
 
-**Time**: Between 200 and 400 Maven builds are expected. A trial plugin with about 550 builds took
-ten minutes, one sample after the other. Several samples can run at the same time, so the limit of
-15 minutes (002, SC-002) leaves a reserve. It was not measured on GitHub.
+**Time**: Several hundred Maven builds are expected, perhaps as many as in the trial plugin. Its 750
+builds took 13 minutes, one sample after the other. Several samples can run at the same time, so the
+limit of 15 minutes (002, SC-002) leaves a reserve. It was not measured on GitHub.
 
 **One limit of the tests**: The Invoker Plugin can set a variable to an empty value, but it cannot
 remove it. A variable that does not exist is therefore tested with JUnit only.
@@ -915,8 +1168,10 @@ It uses no cache, no secret and no right except to read the repository. The
   download for each job. In a trial with a very small plugin, it had about 125 MB.
 - The tool `zizmor` finds every fault that 002, FR-013, names, with two exceptions: it accepts a
   right that is not needed if a comment explains it, and a secret of an environment in a workflow
-  for pull requests. A small rule of our own refuses every writing right, `id-token` and every
-  secret in a workflow for pull requests.
+  for pull requests. A small rule of our own therefore refuses every right to write, `id-token` and
+  every secret in every workflow of the project except `release.yml`. In `dependency-graph.yml`, it
+  allows the right `contents: write` and no other one, and refuses every trigger except a push to
+  `main` (R27).
 
 **Alternatives considered**:
 
@@ -941,7 +1196,9 @@ also worked with a release candidate, so nothing in the design stands in its way
   copy these files. A maintainer renews the container image and the Maven plugins in them before
   each release.
 - A small workflow reports the complete list of Maven dependencies to GitHub after each change on
-  the main branch, so that alerts also cover indirect ones (002, FR-017).
+  the main branch, so that alerts also cover indirect ones (002, FR-017). It has the right
+  `contents: write`, because GitHub accepts this list with no smaller one. It is the only workflow
+  besides `release.yml` with a right to write.
 
 **Rationale**:
 
@@ -951,6 +1208,10 @@ also worked with a release candidate, so nothing in the design stands in its way
 - GitHub can report the dependencies by itself. In a public repository, this feature ran the code of
   an unmerged pull request with the right to write, which 002, FR-011, forbids. It stays switched
   off.
+- The action that reports them starts Maven with the foreign plugin `depgraph-maven-plugin` in the
+  step that has the right to write. This is acceptable because it runs only for commits that are
+  already in `main`, and because the rules for `main` and for the tags hold against this right too.
+  An update of the action needs a security review.
 - These settings were checked against the public schema and the source code of Dependabot. It was
   not run. The documentation of GitHub names only the root folder for GitHub Actions. By its source
   code, Dependabot reads every YAML file that lies directly in another folder that the configuration
@@ -962,7 +1223,9 @@ documentation for maintainers says so.
 
 **Alternatives considered**: *No exception for the libraries of Maven*: Dependabot would propose to
 raise the oldest supported version with every release of Maven, and the check with Maven 3.9.0 would
-refuse it every time.
+refuse it every time. *Two jobs for the list of dependencies, and only the one without Maven has the
+right to write*: this would be safer, but the action does both in one step. The second job would
+need a script of our own. It can be added later without a change for anybody.
 
 ### R28. Code quality rules
 
@@ -1026,6 +1289,33 @@ The job `release` follows four rules:
 - The setting "Prevent self-review" of GitHub looks only at the person who started the first
   attempt. In a public example, somebody repeated a run and then authorized it. The job refuses such
   an authorization itself.
+- In a POM, an element beats the command line. With `<centralBaseUrl>` in the entry of the official
+  plugin, the token went to another server, and with `<autoPublish>`, the request asked Maven
+  Central to publish at once, although the command line said the opposite. A property with such a
+  name has the same effect if the command line does not name the option. `verify` therefore accepts
+  only the version in the entries of `maven-gpg-plugin` and of the official plugin, and no property
+  with the name of an option. The workflow names every option that decides about the key, the
+  account and the publication.
+- A plugin that the POM marked with `<extensions>` ran next to the signing key with Maven 3.9.16 and
+  3.10.3, although the workflow called none of its goals. With `${env.MAVEN_GPG_KEY}` in the name of
+  the project, all three versions printed the key. `verify` refuses both.
+- An approval covers only one pull request. If the rule for `main` was switched off for a while, a
+  commit that nobody has reviewed can lie below the tag, or between the tag and the commit from
+  which the run takes its scripts. `check` therefore asks GitHub for the active rules and names
+  every commit without an approved pull request. It does not stop for such a commit, because nobody
+  can remove it from `main`.
+- A library of the tests changed the JAR in the same way in two complete builds, so the comparison
+  found nothing. A second build that neither compiled nor ran the tests showed the difference. One
+  that still compiled them (`-DskipTests`) hid the change of a library whose code the Java compiler
+  runs.
+- `gpgv` and `gpg --verify` ended with the exit code 0 for a signature whose key had been revoked.
+  Only their status lines show it, and only if `KEYS` already contains the revocation. The job
+  therefore takes the newest `KEYS` of the main branch. It uses `gpg`, because the description of
+  GitHub's machines does not name `gpgv`.
+- A list of forbidden names in the POM is never complete: the three goals that the release calls
+  have 46 options today, and an element in another namespace or a file in UTF-16 passed a search for
+  text. The check therefore names what is allowed. It refused all 53 wrong POMs of the trial and
+  accepted the 5 good ones.
 - The complete draft was run 64 times with the real plugins and local servers, with lost answers,
   changed files and interrupted uploads. A second pass then found the gaps that the contract now
   closes.
@@ -1039,7 +1329,10 @@ documentation lists these exceptions (FR-038).
 run on GitHub. The rules for repeated and interrupted runs were checked with a model that goes
 through their combinations. The lists of uploads and of published versions are described only in the
 OpenAPI file of the Portal, not in its guide. The target `rehearsal` uploads, validates and removes
-a version without publishing it. It is meant for the first real test.
+a version without publishing it. It is meant for the first real test. For the list of commits,
+`check` compares each merge with the result of `git merge-tree` for its two parents. Whether
+GitHub's own merges always have this content was not tried. If not, the list also names a correct
+merge, and the run goes on.
 
 **Alternatives considered**:
 
@@ -1050,6 +1343,11 @@ a version without publishing it. It is meant for the first real test.
 - *One job for the signature and another one for the upload*: each job in the protected environment
   needs its own authorization, and the signed files would leave the job before they are published.
 - *JReleaser*: a second release tool next to the required one.
+- *Signing with GnuPG itself, without Maven*: Maven would then not read the POM in the step with the
+  signing key. In a trial, about eight lines of shell gave four good signatures. The plan keeps
+  `maven-gpg-plugin`, the usual way in Maven projects, and closes the ways through the POM with the
+  check in `verify`. The maintainers can still choose this later, because the signatures stay the
+  same.
 
 ### R30. GitHub Packages and the numbers of versions
 
@@ -1067,10 +1365,11 @@ immutable GitHub Release that names the commit and contains the checksums.
   other release for the tag of an immutable one, not even after a deletion, but with a Maven Central
   target this refusal comes only after the publication. Therefore nobody deletes the immutable
   GitHub Release of a version.
-- A version that is on Maven Central can be completed at any time with the files from there, if its
-  GitHub Release exists or Maven Central still lists its upload. A test version is completed with
-  "Re-run failed jobs", which takes the signed files of the run that created the GitHub Release. If
-  this is no longer possible, the version is given up, as FR-043 allows.
+- A version that is on Maven Central can be completed later with the files from there. Its GitHub
+  Release has to exist, or Maven Central still has to list its upload, and its signatures have to
+  pass the check with `KEYS`. A test version is completed with "Re-run failed jobs", which takes the
+  signed files of the run that created the GitHub Release. If this is no longer possible, the
+  version is given up, as FR-043 allows.
 
 **What is not proven**: How the real registry answers for a file that exists already, or for a
 version that never existed. The script treats every answer that it does not know as "unknown" and
@@ -1130,17 +1429,23 @@ showed.
 | A token of more than 64 KiB, or one that repeats a member, is refused | A larger value is a wrong file. A repeated `aud` has no clear meaning | R21 |
 | Projects of one build that differ in `tokenSource`, the time limits or `allowHttpOnLoopback` are refused, not only those with another address or audience (FR-006) | A build has one connection | [Goal](contracts/maven-goal.md) |
 | Two versions of the plugin in one build are refused | Only one of them can publish the entries of both | R2 |
+| An unknown property in a POM that starts with `pia.`, and an unknown element in a project in which the goal does not run, lead to a warning | A misspelled skip option in such a place would publish an SBOM without a word | R5 |
+| A product name or a version in `settings.xml` that hides the one of the project's own POM stops the publication | Maven no longer tells the project's own value, and the SBOM would be stored under another name without a word | R3 |
+| Every documented publication job has Maven settings that name the only allowed repositories | A repository in a POM or a parent POM can supply another file in the place of the plugin | R24 |
+| A job that uses a version from GitHub Packages compares its checksum in every run | Such a version can be deleted, and other files can then have the same number | R24 |
+| The summary of a release names every commit of `main` since the last version on Maven Central that did not come through an approved pull request, and the versions on Maven Central without a GitHub Release | The approval of the tagged commit says nothing about the older ones | R29 |
 | A release is built only from a commit in `main`, not from a protected release branch, which FR-035 also allows. A maintenance release of an older version is therefore not possible yet | A release branch would need a check of every commit between `main` and the tag | [Contract](contracts/ci-and-release.md) |
 
 ## Points where a specification is not exact
 
 The trials showed that some sentences cannot be met word for word, or leave a question open. The
-plan uses the reading in the third column. The specifications have not been changed. A change of
-their wording is up to the maintainers.
+plan uses the reading in the third column. For these points, the specifications have not been
+changed. A change of their wording is up to the maintainers.
 
 | Requirement | What the trials showed | What the plan does |
 | --- | --- | --- |
-| 001, FR-007 and SC-001 | With `-X`, Maven prints a token that somebody has written into the configuration before the goal starts. In a complete build, `maven-resources-plugin` prints every environment variable, among them a token | The plugin warns as FR-006 asks. The documentation recommends the separate job, where that plugin does not run, and warns about `-X` in a complete build. The tests exclude only these two cases |
+| 001, FR-007 and SC-001 | With `-X`, Maven prints a token that somebody has written into the configuration before the goal starts. In a complete build, some plugins print every environment variable, among them a token, for example `maven-resources-plugin` and `maven-bundle-plugin` | The plugin warns as FR-006 asks. The documentation recommends the separate job, where these plugins do not run, and warns about `-X` in a complete build. The tests exclude only the configured token and the output of these two plugins |
+| 001, FR-003; 003, FR-006 and FR-008; constitution, Principle I | With `-q`, Maven hides all lines of the levels INFO and WARNING, and with them the address, the audience and every warning. The option can also stand in `.mvn/maven.config` | The plugin does not give these lines a higher level. The page about the publication job says not to use `-q` |
 | 001, FR-008 | A trace that another plugin of the same Maven run has switched on and hidden again cannot be seen | The plugin judges the values that are set when it runs (R17) |
 | 001, FR-011 | PIA's explanation of a 401 can name the event of the job, which is also a part of the token | The plugin itself shows nothing that it has read in a token, except the audiences. It shows PIA's explanation, because the maintainer needs it to correct the job |
 | 001, FR-016 | The plugin sees only that the platform offers no token. It cannot tell a missing right from a platform without such a service | One message names both causes |
@@ -1149,22 +1454,23 @@ their wording is up to the maintainers.
 | 002, Story 1 | GitHub holds back the first run of contributors who are new to GitHub until a maintainer allows it | The least strict setting is used. The documentation says so |
 | 002, FR-001 | A text such as `[skip ci]` in the message of a merge prevents the run on the main branch | The documentation for maintainers warns about it. In a pull request, such a text blocks the merge |
 | 002, FR-007 | The 30 days also depend on a setting of the repository | The setting is in the list for administrators |
-| 002, FR-013 | No tool can decide whether a right that a comment explains is really needed | The checks find missing, broad and unexplained rights, and every writing right in a workflow for pull requests. The review decides the rest |
+| 002, FR-013 | No tool can decide whether a right that a comment explains is really needed | The checks find missing, broad and unexplained rights, and every right to write outside of `release.yml` and `dependency-graph.yml`. The review decides the rest |
 | 002, FR-015 and SC-007 | A version that differs only in a fourth number gets its own pull request. Only SpotBugs has such versions here | Accepted |
 | 002, FR-017 | Alerts for indirect dependencies need a workflow that reports them. GitHub then no longer raises alerts for build plugins | A workflow on the main branch does it. The weekly updates cover the build plugins |
 | 002, SC-006 | 7 days of waiting and a weekly run can add up to a little more than 14 days. While a major version is open, smaller ones are not proposed | Accepted |
-| 003, edge case on size | "No limit of its own" has two technical exceptions: 1000 levels of nesting and about 2 GB for one file | Both have a message of their own |
+| 003, edge case on size | "No limit of its own" has three technical exceptions: 1000 levels of nesting, about 2 GB for one file, and the memory of Maven | Each has a message of its own. The one about the memory says how to give Maven more |
 | 003, edge case on a later step | No goal can fail after the publication. Only work that another plugin or an extension does by itself at the end of the session still can (R1) | The documentation says so and recommends a separate job for such a build |
 | 003, FR-001 and the key entity "Direct call" | The specification defines a direct call as a command that runs only this goal, but also asks a job without `deploy` to call it next to other goals | If the command line names the goal, it is a direct call, also next to a build as in `mvn verify pia:publish-sbom`. It then needs no activation |
 | 003, FR-004 | Maven does not read a module that `-N` hides or that only an inactive profile declares | Its skip option is not known. Its SBOM counts as one without a project and is sent only if its name and version are configured (FR-008) |
+| 003, FR-010 and FR-013 | A value can also stand in `settings.xml`, which is no POM. And Maven does not always say where a value was written, for example if the POM of the project is in another notation than XML | A value in `settings.xml` counts as inherited. An unknown place stops the publication only where it decides (R3) |
 | 003, FR-010, FR-013 and SC-007 | A parent POM with the complete configuration can itself be a module of the build. Its list then counts for the root project and for this module | An entry can then select a file twice or find none, and the publication fails. The documentation asks such a project to write the list into the POM of its root project |
 | 003, FR-011 and FR-016 | The draft of CycloneDX 2.0 identifies itself with `specFormat` instead of `bomFormat` | "Identifies itself as CycloneDX" means `bomFormat`, as in all published versions up to 1.7. Another form needs a new version of the plugin |
 | 003, FR-012 | Maven's scanner also knows `%regex[...]` | Not supported. The notation is `*`, `**` and `?` |
-| 003, FR-014 | The POM that names the modules can lie in a folder next to them without being their parent. A build that is started in the folder of a module cannot find it | Such a module counts as a root project, so an inherited list or the default applies to it. The documentation says so |
+| 003, FR-014 | The POM that names the modules can lie in a folder next to them without being their parent. A build that is started in the folder of a module cannot find it. The same is true for a POM in a folder above that is not a parent and names the module with a property | Such a module counts as a root project, so an inherited list or the default applies to it. The documentation says so |
 | 003, FR-016 | "Well-formed JSON" leaves open the encoding and repeated members | UTF-8 only. The values that the plugin reads may occur once |
 | 003, FR-016 | Each version of Java and Python knows other new printable characters | Such a character is left to PIA (R18) |
 | 003, FR-025 | A connection that is cut during the TLS handshake cannot always be told from one that is cut later. An early answer 413 to a large SBOM can be lost | Both are reported as "unknown", the safe side. The message gives the size of the SBOM |
-| 003, FR-025 and FR-028 | The table has no row for a failure before the sending: a failed local check, or a token that could not be obtained | The outcome is "not published". The message names the step instead of a category |
+| 003, FR-025 and FR-028 | The table has no row for a failure before the sending: a failed local check, or a token that could not be obtained. It has none for an error that nobody has foreseen either | The outcome is "not published". After an unforeseen error during a call, it is "unknown". The message names the step instead of a category |
 | 003, FR-028 | With `--fail-never`, Maven ends with the exit code 0 even if the publication has failed | Accepted. The person who sets this option asks for it (R1) |
 | 003, FR-034 | An administrator can change the settings of the environment at any time | The bypass for administrators is off, and every run checks the settings before it uses a credential |
 | 003, FR-034 | The official plugin cannot publish a validated upload, follow it or remove it | The documented Publisher API does this |
@@ -1172,5 +1478,5 @@ their wording is up to the maintainers.
 | 003, FR-034 and FR-041 | Maven Central can register the namespace `org.eclipse.csi` itself or only its parent `org.eclipse` | The registered name is a setting of its own. **The project has to ask the Eclipse Foundation for it** |
 | 003, FR-036 | After an unknown result, a version can be on Maven Central without a GitHub Release that names its commit (FR-035). FR-036 lets a new run go on for a published version only if GitHub Packages is missing | A new run may also create the missing GitHub Release, if the published upload names the commit of the tag. It publishes nothing |
 | 003, FR-037 | Besides "package, sign and publish", one plugin has to tell Maven which finished files belong to the release | `build-helper-maven-plugin`, pinned like the others |
-| 003, FR-042 | GitHub deletes the results of the checks after 90 days at most, and tells only the present role of the person who has approved. A version can be completed later than that | The signature takes the place of the checks and of the approval, because only this workflow can create it |
-| 003, assumption on the proxy | Maven also knows proxies with Digest, NTLM and Kerberos | Only proxies without authentication or with Basic work. The documentation says so |
+| 003, FR-042 | GitHub deletes the results of the checks after 90 days at most, and tells only the present role of the person who has approved. A version can be completed later than that | The signature takes the place of the checks and of the approval, because only this workflow can create it. This is true only if no copy of the key exists outside of the environment. After the key has been revoked, an older version can no longer be completed on GitHub Packages |
+| 003, assumption on the proxy | Maven also knows proxies with Digest, NTLM and Kerberos | Only proxies without a login or with Basic work. If a proxy offers Basic next to Digest or NTLM, the user has to allow Basic with a property of the JDK (R16). The documentation says so |

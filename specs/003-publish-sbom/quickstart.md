@@ -14,7 +14,8 @@ needs a real PIA, a CI platform or a secret, except the last two sections.
 | JDK 17, 21 or 25 | Everything. All three for section 2 |
 | Maven, from 3.9.0 on | Everything. The three versions of section 2 for all pairs |
 | Access to Maven Central or to a mirror of it | The first build |
-| `bash`, `curl`, `jq`, `python3`, `unzip`, `gpg` | Only section 5 |
+| `curl`, and a simple shell such as dash or the one of BusyBox | Every `mvn verify`, because it also runs the commands of the documented jobs. Section 5 |
+| `bash`, `jq`, `python3`, `unzip`, `gpg` | Only section 5 |
 
 All commands start in the folder of the repository.
 

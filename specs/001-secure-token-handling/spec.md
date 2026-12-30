@@ -21,7 +21,8 @@ A maintainer splits the CI pipeline in two. The first job builds and tests the p
 the SBOM. The second job calls only the publication, with the project's existing POM: the plugin
 checks the configuration and the SBOM, asks the CI platform for a token, sends it to PIA and forgets
 it. The build and the tests never run where a token is available. Only the Maven extensions that the
-project uses still run in the second job (AR-001).
+project uses, and the libraries that a POM adds to this plugin, still run in the second job
+(AR-001).
 
 **Why this priority**: Any code running in a job that can get a token can publish for the project,
 and the plugin cannot prevent that. Separating the publication is therefore the most effective
@@ -236,7 +237,7 @@ audience. The test PIA receives no request.
     the build runs;
   - present a small dedicated POM without a parent as a good practice, not as a requirement: placed
     where Maven does not load the project's `.mvn/extensions.xml`, it keeps the extensions of the
-    project and its parents away from the token;
+    project and its parents, and the libraries that they add to this plugin, away from the token;
   - say that a merge to the protected main branch is enough to publish;
   - ask for a separate audience for every test server;
   - state the limits listed under Assumptions and Accepted Risks, next to the examples they concern.
@@ -268,7 +269,8 @@ audience. The test PIA receives no request.
   obtain 0 tokens.
 - **SC-004**: In every documented example, 0 goals of other plugins and 0 tests run where the token
   can be obtained. Besides Maven, this plugin and the pinned CI steps of the example, only the
-  extensions covered by AR-001 run there. On Jenkins, other jobs can also get a token (AR-002).
+  extensions and libraries covered by AR-001 run there. On Jenkins, other jobs can also get a token
+  (AR-002).
 - **SC-005**: A maintainer whose project is already registered in PIA can set up a secure
   publication from an example in under 30 minutes, without creating or storing a password or API
   key.
@@ -284,9 +286,10 @@ audience. The test PIA receives no request.
 - The constitution (Principle I, version 1.1.0) allows the plugin to read a token file that the CI
   platform or its configuration provides. A file is preferred to a variable, because every program
   that the job starts inherits its variables.
-- The plugin cannot protect a token from other code in the same job, including Maven extensions that
-  the project declares, inherits from a parent POM or lists in `.mvn/extensions.xml`, or from
-  someone who can read the memory of the build.
+- The plugin cannot protect a token from other code in the same job, or from someone who can read
+  the memory of the build. Such code includes Maven extensions that the project declares, inherits
+  from a parent POM or lists in `.mvn/extensions.xml`, and libraries that the project or a parent
+  POM adds to this plugin.
 - The build still decides what the SBOM contains. A separate publication protects the token, not the
   content of the SBOM.
 - PIA checks neither the branch nor the workflow that asks for a token. Everyone with write access
@@ -310,11 +313,18 @@ audience. The test PIA receives no request.
 
 - **AR-001**: Maven extensions that the project declares, inherits from a parent POM or lists in
   `.mvn/extensions.xml` run in the publication job and can take the token. This includes plugins
-  marked as extensions, even if none of their goals is called. Accepted because projects will most
-  likely publish with their existing POM. A profile that the job does not activate adds no
-  extension. The dedicated POM described in FR-019 avoids the risk; it is documented as a good
-  practice only.
-  Source: red team finding F-002, 2026-12-28.
+  marked as extensions, even if none of their goals is called. The same applies to libraries that
+  the project or a parent POM adds to this plugin as a `<dependency>`. Accepted because projects
+  will most likely publish with their existing POM. A profile that the job does not activate adds
+  neither an extension nor a library. The dedicated POM described in FR-019 avoids the risk; it is
+  documented as a good practice only.
+  Sources: red team finding F-002, 2026-12-28; for the libraries, finding SEC-020 of the security
+  review of the plan, 2026-12-29.
+  Responsible: **the owner has to name a person**. Next review: **the owner has to set a date**, at
+  the latest before the next release. The risk ends when the dedicated POM becomes a requirement, or
+  when Maven can run a goal without the extensions and the libraries that a project adds.
 - **AR-002**: On Jenkins, every job on the instance can get a token and publish for the project.
   Accepted until PIA accepts tokens limited to a folder. The documentation states this next to the
   Jenkins example (FR-019). Source: red team finding F-004, 2026-12-28.
+  Responsible: **the owner has to name a person**. Next review: **the owner has to set a date**, at
+  the latest before the next release.

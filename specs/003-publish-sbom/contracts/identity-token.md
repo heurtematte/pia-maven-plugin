@@ -48,8 +48,10 @@ that contains a token at any position. The sign of a token is a run of base64url
 of a dot that decodes to a JSON object.
 
 The message does not show the value, not even in part. It says that Maven may already have printed
-it, and that a token stays valid until it expires (001, FR-006). A value of `tokenSource` in any
-other wrong form is not shown either, because it can be another secret.
+it, and that a token stays valid until it expires (001, FR-006). It also says what to do: if others
+can read this output, delete it or limit the access to it, and tell the administrators of PIA. A
+value of `tokenSource` in any other wrong form is not shown either, because it can be another
+secret.
 
 ## Requesting a token
 
@@ -89,14 +91,15 @@ token, with pauses of 3 and 10 seconds. The header `Retry-After` is ignored.
 | --- | --- |
 | No connection, a lost connection, an answer that is cut off, a time limit | Yes |
 | Status 429, 500, 502, 503 or 504 | Yes |
-| A certificate that cannot be verified, or a proxy that asks for a login (407) | No |
+| A certificate that cannot be verified, or a proxy that asks for a login (407) which the plugin does not have, does not send or has sent in vain | No |
 | Any other status, also a redirect | No |
 | 200 without a token, or an answer that is too long | No |
 | A token that fails the check below | No |
 
 With the default limits, the plugin gives up after 403 seconds at the latest: three attempts of 130
-seconds and the two pauses. The wrapper also refuses the repetition that the JDK itself makes if the
-connection is lost before the answer.
+seconds and the two pauses. A second call for the login at a proxy belongs to the same attempt and
+shares its time limit for the connection (R16). The wrapper also refuses the repetition that the JDK
+itself makes if the connection is lost before the answer.
 
 ## The check before the token is sent
 
@@ -165,8 +168,8 @@ host and the status.
 | The request address is unusable or not encrypted | The platform has to offer HTTPS. Check whether a step has changed the variable |
 | The credential contains characters that a header cannot have | Check whether a step has changed the variable |
 | After 3 attempts, still no complete answer or the status 429, 500, 502, 503 or 504 | Start the job again. Check the status of the platform and the proxy |
-| The certificate cannot be verified | Add the certificate authority to the Java installation of the job. The credential was not sent |
-| The proxy asks for a login (407) | Correct the login of the proxy in Maven's settings. If it is right, set the Java property `-Djdk.http.auth.tunneling.disabledSchemes=`. The credential was not sent |
+| The certificate cannot be verified | First check whether a step of the job has changed the variable `ACTIONS_ID_TOKEN_REQUEST_URL`. Add a certificate authority to the Java installation of the job only if it belongs to your own organization or to the operator of the CI platform, and get its certificate from them, never from this connection. The credential was not sent |
+| The proxy asks for a login (407) | The same facts and corrections as for a call to PIA, see [messages.md](messages.md#a-proxy-that-asks-for-a-login). The credential was not sent |
 | A redirect | Check the address of the platform and the proxy. The plugin has not followed it |
 | 401 or 403 | Check that the job is still running and has the right to request a token. This right belongs only in the publication job |
 | Another status, or 200 without a token | Tell the operators of the platform |

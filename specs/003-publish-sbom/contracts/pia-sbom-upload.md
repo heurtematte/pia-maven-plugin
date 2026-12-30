@@ -71,12 +71,22 @@ the wording (constitution, Principle III).
 
 - The plugin knows for certain that nothing was sent only if the HTTP client never asked for the
   body of the request. In every other case without a complete answer, the result is "unknown", also
-  if the connection was cut during the TLS handshake.
+  if the connection was cut during the TLS handshake or if the answer is not correct HTTP.
 - If a proxy asks for a login before there is a connection to PIA (407), the JDK returns this status
-  like an answer. The plugin recognizes it because the client never asked for the body: nothing was
-  sent, and no server has received the token. A 407 after that is the answer of a server. Any other
-  refusal of a proxy, such as 403 or 502, looks like a missing connection, and the plugin treats it
-  like one.
+  like an answer. The plugin recognizes it because the client has not asked for the body and, once
+  the plugin has locked the body, can no longer do so (R13): nothing was sent, and no server has
+  received the token. A 407 after that is the answer of a server, and the plugin treats it like any
+  other 4xx. Any other refusal of a proxy, such as 403 or 502, looks like a missing connection, and
+  the plugin treats it like one.
+- The first request of an attempt never contains a login for the proxy. If the proxy answers 407,
+  the plugin reads every method of login that this proxy offers. The methods can stand in one
+  `Proxy-Authenticate` header or in several, in upper or lower case. Only a comma outside of quotes
+  separates two parts of a header (RFC 9110, section 11.6.1). Inside of quotes, a backslash protects
+  the next character. A part is a method if its first word stands alone or has a blank and something
+  other than `=` behind it. Otherwise, it is a parameter. If the rules of R16 allow it, the plugin
+  makes the call once more, with the login from Maven's settings and a new body. The body of the
+  first call stays locked. Both calls are one attempt and share the time limit for the connection.
+  In every other case, the plugin sends no password.
 - For a 401, the message lists all causes of FR-027. If the cause was the service behind PIA, this
   service may have created the version (FR-028). The same warning belongs to every other 4xx and to
   every 5xx, but not to a 422 whose `detail` is a list, because PIA itself has then refused the
@@ -97,9 +107,10 @@ the wording (constitution, Principle III).
 | Situation | Repeated |
 | --- | --- |
 | No connection to PIA: name not found, connection refused, any refusal by the proxy except 407, time limit for the connection | Yes. At most 3 attempts in all, with pauses of 3 and 10 seconds |
-| The identity of the server cannot be verified, or the proxy asks for a login (407) | No. A new attempt would give the same result |
+| The identity of the server cannot be verified, or the proxy asks for a login (407) which the plugin does not have, does not send or has sent in vain | No. A new attempt would give the same result |
 | The sending may have begun | No |
 | Any answer, also 429 or 503 with `Retry-After` | No |
+| An error that nobody has foreseen has stopped the call | No. The result is "unknown" |
 
 The next attempts for the same SBOM use the same token, because no server has received it. After the
 last failure, no other SBOM of the run is sent and no other token is obtained (FR-024; 001, FR-016).
@@ -131,10 +142,17 @@ of the structure of PIA's endpoint and FastAPI 0.170.1 (PIA pins 0.165.2) showed
 
 It counts an upload when its headers arrive, so that an upload that breaks off is not overlooked. A
 second port only counts connections. It is used where the plugin must not connect at all. Two more
-ports are needed for a server whose identity cannot be verified and for a refusal by the proxy: one
-gives the same answers over HTTPS with a throwaway certificate, the other one plays a proxy that
-asks for a login or refuses with another status, such as 403. Each test can replace the answer: any
-status, header and body, a delay, a cut connection before, during or after the body, a redirect, an
-endless or very large body.
+ports are needed for a server whose identity cannot be verified and for a refusal by the proxy:
+
+- One gives the same answers over HTTPS. The tests create its certificate with `keytool` of the JDK,
+  for `pia.example.org` and the hosts below it. A test trusts this certificate or not, and calls the
+  right host or another one.
+- The other one plays a proxy. For each host, a test says with which header lines its 407 offers
+  methods such as Basic, Digest, NTLM and Negotiate, which login is right, how long it waits, and
+  whether it refuses with another status, such as 403. It records every request byte by byte. Every
+  tunnel ends at the port with HTTPS, whatever host the client names.
+
+Each test can replace the answer: any status, header and body, a delay, a cut connection before,
+during or after the body, a redirect, an endless or very large body.
 
 The mock is updated together with the contract baseline of the constitution.

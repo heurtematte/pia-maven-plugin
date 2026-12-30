@@ -393,7 +393,8 @@ Packages only, and use it in a sample project.
 - **The SBOM belongs to another product or version**, for example because it comes from an older
   build, or because the build set its version on the command line and the publication job did not.
   If the project relies on the default name and version, the plugin refuses the SBOM. If the project
-  has configured the version, the plugin only warns (FR-016).
+  has configured the value that differs, the plugin does not refuse it, but shows both values
+  (FR-016).
 - **The SBOM does not say what it describes**, because the tool that produced it leaves out the name
   or the version. The plugin cannot tell whether it is the right one, and refuses it until the
   project has configured the missing value (FR-016).
@@ -573,9 +574,10 @@ The numbers in parentheses are the principles of the
   problems together. If a name or a version is missing in the SBOM or differs from the default, the
   message MUST show this and say how to configure the right one. The plugin MUST NOT quote anything
   else from a refused file, because the wrong file could contain a secret. If the project has
-  configured the version and the SBOM states another one, the plugin MUST show both and warn. A
-  version that is given on the command line applies to all SBOMs: if several are selected, the
-  plugin MUST refuse each one that states another version. (I, II, III, IV)
+  configured the name or the version and the SBOM states another one, the plugin MUST show both. It
+  MUST warn if the versions differ, or if the stated name is not the default name of FR-008 either.
+  A name or a version that is given on the command line applies to all SBOMs: if several are
+  selected, the plugin MUST refuse each one that states another name or version. (I, II, III, IV)
 - **FR-017**: The first upload MUST start only when these checks have succeeded and, in a build,
   every module has been built and tested successfully. This also applies to an SBOM that a module
   selects itself. If a module has failed, the plugin MUST NOT upload anything, even if Maven
@@ -866,9 +868,10 @@ Specification 001 defines the identity token, the audience and the PIA installat
 - The recommended setup is a separate publication job that calls the goal directly (001, FR-018).
   Such a project configures the plugin but does not enable the publication in its build. Otherwise
   the build job would also try to publish, and would fail because it has no token. With a prepared
-  parent POM, the separate job needs no setting in the project either. The profile of Story 7 is for
-  projects that publish from their release build, where the code of the build can reach the token
-  (001, FR-019).
+  parent POM, the separate job needs no setting in the POM of the project either. Apart from its
+  definition in the CI configuration, it only needs Maven settings from the same commit. They
+  decide from where Maven downloads the plugin. The profile of Story 7 is for projects that publish
+  from their release build, where the code of the build can reach the token (001, FR-019).
 - A direct call counts as the explicit activation that the constitution requires, because a POM has
   to configure the plugin.
 - The plugin trusts the environment of the CI job and its own configuration, which Maven takes from
@@ -943,6 +946,9 @@ Specification 001 defines the identity token, the audience and the PIA installat
   longer default name with the groupId would have to be registered for every product and would
   differ from the name in the SBOM. The documentation explains the rule, and the plugin shows the
   groupId (FR-008, FR-033). Source: red team findings F-004 and F-006, 2026-12-29.
+  Responsible: **the owner has to name a person**. Next review: **the owner has to set a date**, at
+  the latest before the next release. The risk ends when PIA, or the service behind it, keeps the
+  SBOMs of two repositories apart or refuses the second one.
 
 ## Clarifications
 
@@ -976,6 +982,9 @@ Specification 001 defines the identity token, the audience and the PIA installat
   default. The plugin checks them in both cases.
 - Q: Which versions of CycloneDX does the plugin support? A: 1.4, 1.5, 1.6 and 1.7. It does not
   refuse the others.
+- Q: What happens if a product name on the command line differs from the one in the SBOM? A: The
+  same rule applies as for a version. If several SBOMs are selected, the plugin refuses each one
+  that states another name. For a single one, it shows both names (FR-016).
 - Q: When is the SBOM of a staged release published? A: When the release becomes public, with the
   SBOM that was staged with it.
 - Q: How does the documentation explain the architecture? A: With diagrams that follow the C4 model.

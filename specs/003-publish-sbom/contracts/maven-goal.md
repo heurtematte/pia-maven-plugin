@@ -60,7 +60,8 @@ Each `<sbom>` in `<sboms>` has these elements:
 3. An option that is present in the POM or on the command line but empty, or that uses a property
    without a value, is refused. The plugin does not fall back to the environment variable or to the
    default. If a parent POM also sets the option, however, Maven fills an empty element with the
-   inherited value, as if the element were not there.
+   inherited value, as if the element were not there. An inherited product name or version is not
+   refused, because the plugin ignores it, whatever it contains (FR-010).
 4. An on/off option is `true` or `false`, in this spelling. Every other value is refused, and so is
    an incomplete one, unless the build would neither publish nor make a dry run, whichever of the
    two values was meant.
@@ -72,14 +73,19 @@ Each `<sbom>` in `<sboms>` has these elements:
    [`sboms`](#sboms).
 6. A name that the plugin does not know is refused, as an element of its configuration, also inside
    `<sboms>`, or as a property on the command line that starts with `pia.`. This prefix is reserved
-   for the plugin there. Maven alone would only warn, or say nothing. An option of another goal of
-   this plugin counts as known.
+   for the plugin, in POMs and in `settings.xml` too. There, however, the plugin only warns, because
+   a POM can already contain a property such as `pia.version` that has nothing to do with the
+   plugin. The same warning names a property such as `pia.enabled`, which looks like an option but
+   sets none. On the command line, such a property is refused. The plugin also only warns about an
+   unknown element in a project in which the goal does not run. Maven alone would only warn, or say
+   nothing. An option of another goal of this plugin counts as known.
 7. All SBOMs of a build go to one installation. Projects that select an SBOM but have different
    connection settings (`endpoint`, `audience`, `tokenSource`, the two time limits and
    `allowHttpOnLoopback`) make the publication fail.
 8. A mistake in one project in which the goal runs stops the publication of the complete build, even
-   if this project is not enabled. Skipped projects are not checked, and nothing is checked if no
-   project would publish or make a dry run.
+   if this project is not enabled. So does a wrong value of `skip` or `skipSnapshots` in any other
+   project that Maven knows. Skipped projects are not checked, and nothing is checked if no project
+   would publish or make a dry run.
 
 ### `endpoint` and `audience`
 
@@ -103,12 +109,12 @@ A project needs both only if it selects an SBOM.
 ### `enabled`
 
 In a build, the goal publishes only if this option is `true` for the project. It has no property for
-the command line, because a build must not publish without a decision in a POM. A POM can use its
-own property or a profile. If the command line names the goal, also next to a build as in
-`mvn verify pia:publish-sbom`, this is a direct call. It needs no activation, but a POM has to
-configure the plugin: the project's own POM, a parent POM or an active profile, in `plugins` or in
-`pluginManagement`. In a build with several projects, one of them is enough. A module whose POMs do
-not name the plugin selects no SBOM itself.
+the command line, because a build must not publish without a decision in a POM. A POM can use a
+profile, or a property of its own with another prefix than `pia.`. If the command line names the
+goal, also next to a build as in `mvn verify pia:publish-sbom`, this is a direct call. It needs no
+activation, but a POM has to configure the plugin: the project's own POM, a parent POM or an active
+profile, in `plugins` or in `pluginManagement`. In a build with several projects, one of them is
+enough. A module whose POMs do not name the plugin selects no SBOM itself.
 
 ### `skip` and `skipSnapshots`
 
@@ -149,10 +155,14 @@ the SBOMs that these select. After a direct call, `enabled` does not count, as i
   name, version and flag that Maven hands down to it. The option `latest` itself is inherited, so
   that one setting is enough for a maintenance release (FR-008).
 - `productName` and `productVersion` count only if the project's own POM or the command line sets
-  them. An inherited value is ignored, and the plugin says so.
+  them. An inherited value is ignored, and the plugin says so. If the project's own POM then sets
+  the property `pia.productName` or `pia.productVersion`, this value counts, although Maven would
+  prefer the inherited element. A value in `settings.xml` counts as inherited. If it hides such a
+  property of the project's own POM, the publication fails, because Maven no longer tells the
+  project's own value. The command line, or an element in the project's own POM, avoids this.
 - `pia.productName` and `pia.productVersion` on the command line apply to every SBOM of the build
   and come before the POM. If several SBOMs are selected, the plugin refuses each one that states
-  another version (FR-016).
+  another name or another version. For a single one, it shows both values (FR-016).
 
 ### `latest`
 
@@ -195,7 +205,7 @@ a variable.
 | Goal runs, project selects SBOMs | One line: they are published when the whole build has succeeded or, if the project asks for a dry run, only checked and shown |
 | End of the build, at least one project would publish, and a project has failed or was not built | One line: nothing is published. The result of Maven does not change |
 | End of the build, all projects have succeeded | Checks, overview, uploads, report |
-| A check, a token or an upload fails | The build fails with one message |
+| A check, a token or an upload fails, or an error occurs that nobody has foreseen | The build fails with one message |
 | Dry run | Checks and overview only |
 
 - The upload comes after all goals of a Maven run, whatever phase the goal is bound to. Only what
@@ -232,6 +242,9 @@ version:
 ```console
 mvn org.eclipse.csi:pia-maven-plugin:1.0.0:publish-sbom
 ```
+
+The complete command also names the settings file of the job and a new local Maven repository, see
+[publication-job.md](publication-job.md#rules-for-every-publication-job).
 
 A dry run on the computer of a developer:
 

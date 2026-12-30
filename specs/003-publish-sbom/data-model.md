@@ -27,14 +27,15 @@ it translates them into this model.
 | --- | --- |
 | `name` | Name of the option, as in the POM |
 | `value` | Text after Maven has replaced the properties, or none |
-| `origin` | `COMMAND_LINE`, `OWN_POM`, `INHERITED`, `ENVIRONMENT` or `DEFAULT` |
-| `place` | For a POM, its coordinates and the line. For the environment, the name of the variable |
+| `origin` | `COMMAND_LINE`, `OWN_POM`, `INHERITED`, `UNKNOWN`, `ENVIRONMENT` or `DEFAULT` |
+| `place` | For a POM, its coordinates and the line. For `settings.xml`, the ID of the profile. For the environment, the name of the variable |
 
 | Origin | Meaning |
 | --- | --- |
 | `COMMAND_LINE` | A `-D` property that was given to Maven, also through `.mvn/maven.config` or `MAVEN_ARGS`, or to its Java process, for example through `MAVEN_OPTS`. The plugin looks at the user properties of the session first and then at its system properties |
-| `OWN_POM` | The POM file of the project itself, with its active profiles |
-| `INHERITED` | Another POM, or `settings.xml`. Maven tells no place for `settings.xml` |
+| `OWN_POM` | The POM in which the `artifactId` of the project is written, with its active profiles. No project can inherit this element, so this place stays right even if another plugin has replaced the original model or the POM file of the project ([research.md](research.md), R3) |
+| `INHERITED` | Another POM, an active profile of `settings.xml`, or a place that Maven does not name although it names that of the `artifactId`. The plugin looks in `settings.xml` first, because Maven can name the line of a POM for a value from there |
+| `UNKNOWN` | Neither the value nor the `artifactId` of the project has a place in Maven's model |
 | `ENVIRONMENT` | `PIA_ENDPOINT` or `PIA_AUDIENCE` |
 | `DEFAULT` | The default of the plugin |
 
@@ -43,8 +44,20 @@ Rules:
 - An option that is present in the POM or on the command line but has no complete value is a
   problem: the value is empty, or a property in it is not defined (FR-009). An ignored name or
   version is exempt (FR-010).
+- The origin `UNKNOWN` is a problem only where the origin decides: for the product name or the
+  version of a selected SBOM that the command line does not give, and in a `MODULE` for an entry of
+  the list or its `file`.
+- A product name or a version in `settings.xml` is a problem if the project's own POM sets the
+  property `pia.productName` or `pia.productVersion` too, because Maven then no longer tells the
+  project's own value. It is not one if the command line, or an element in the project's own POM,
+  decides.
 - An element of the configuration, or a property on the command line that starts with `pia.`, is a
-  problem if no goal of the plugin knows it.
+  problem if no goal of the plugin knows it. In other places, an unknown name leads only to a
+  warning, once for each place: a property that starts with `pia.` in a POM or in an active profile
+  of `settings.xml`, and an element in a project in which the goal does not run. The plugin looks at
+  every project that Maven knows, except skipped ones. `pia.enabled`, `pia.endpoint`, `pia.audience`
+  and `pia.sboms` set no option either. On the command line, they are refused like an unknown name.
+  In the other places, they lead to a warning that names the element to write.
 - Text directly inside `<sboms>` or `<sbom>`, and an element that occurs twice in one `<sbom>`, are
   problems too. Maven does not notice them, because the list is raw configuration. The plugin cannot
   see a text that stands next to another element, because Maven's model does not contain it.
@@ -66,7 +79,7 @@ Rules:
 | Field | Content |
 | --- | --- |
 | `project` | groupId, artifactId, version |
-| `folder`, `buildFolder` | Folder of the project and its build folder, as real paths |
+| `folder`, `buildFolder` | Folder of the project and its build folder, as real paths. The folder is the one of its own POM, see `OWN_POM`, and the build folder the one of Maven's effective model |
 | `position` | `SINGLE`, `ROOT` or `MODULE`, see below |
 | `directCall` | Whether the command line names the goal, alone or next to a build as in `mvn verify pia:publish-sbom` |
 | `enabled`, `skip`, `skipSnapshots`, `dryRun` | On/off options |
@@ -92,6 +105,12 @@ Rules:
 - A dry run needs neither the call nor the activation (FR-018). In a build that enables only some of
   its projects, however, only these take part in the dry run too, because it shows what the
   publication would send. After a direct call, `enabled` does not count, as in a publication.
+- If Maven's model does not name the POM in which the `artifactId` of a project is written, or if
+  this is not an existing file, the POM file and the folder count that Maven itself has for the
+  project.
+- A project without a POM file, such as one that an extension has built in memory, owns no SBOM and
+  selects none. It is a problem only if the goal runs there, the project is not skipped, and its
+  model names the plugin.
 - An execution of the goal hands over only types of the JDK and of Maven, because one build can
   contain the classes of the plugin twice ([research.md](research.md), R2).
 - If the goal runs several times for a project, `enabled` counts for each execution, and a direct
@@ -100,11 +119,12 @@ Rules:
   Different connection settings, or different values for the same entry, are a problem, as between
   two projects (FR-006). `skip`, `skipSnapshots` and `dryRun` are on if one of the executions turns
   them on.
-- For a project in which the goal does not run, the plugin reads only `skip` and `skipSnapshots`,
-  because both apply to the SBOMs of that project (FR-004). It reads them in the project's model: in
-  the configuration of the plugin and of its executions, also in `pluginManagement`, and in the
-  properties `pia.skip` and `pia.skipSnapshots`. This includes projects that Maven knows but has
-  left out of this build.
+- For a project in which the goal does not run, the plugin uses only the values of `skip` and
+  `skipSnapshots`, because both apply to the SBOMs of that project (FR-004). It reads them in the
+  project's model: in the configuration of the plugin and of its executions, also in
+  `pluginManagement`, and in the properties `pia.skip` and `pia.skipSnapshots`. This includes
+  projects that Maven knows but has left out of this build. In the same model, the plugin looks for
+  names that it does not know, and warns about them (see [Option value](#option-value)).
 
 ## SBOM entry
 
@@ -117,8 +137,11 @@ Rules:
 
 Rules:
 
-- `productName` and `productVersion` count only with the origin `OWN_POM`. With another origin, they
-  are ignored and named in the log (FR-010).
+- `productName` and `productVersion` count only with the origin `OWN_POM`. With the origin
+  `INHERITED`, they are ignored and named in the log (FR-010). The option `productName` or
+  `productVersion` then counts, if the project's own POM sets it, as an element or as the property
+  `pia.productName` or `pia.productVersion`. Otherwise, the default counts. The origin `UNKNOWN` is
+  a problem, see [Option value](#option-value).
 - In a `MODULE`, an entry needs a `file` with the origin `OWN_POM`. All its other fields with
   another origin are dropped (FR-013). An entry in the module's own POM without a `file` of its own
   is a problem.
@@ -134,7 +157,7 @@ Rules:
 | `tokenSource` | How the token is obtained, see [contracts/identity-token.md](contracts/identity-token.md) |
 | `connectTimeoutSeconds`, `answerTimeoutSeconds` | Whole numbers greater than 0 |
 | `allowHttpOnLoopback` | On/off option, only for tests |
-| `proxy` | For each address, the one that Maven's settings name for it, never from the plugin's configuration. None for a loopback address |
+| `proxy` | For each address, the one that Maven's settings name for it, never from the plugin's configuration. None for a loopback address. The proxy gets its login only after it has asked for it, and only with a method that the plugin may use ([research.md](research.md), R16) |
 
 All projects that select an SBOM must have the same connection settings. Otherwise the publication
 fails and names the projects, the options and their places, but not the values (FR-006).
@@ -144,7 +167,7 @@ fails and names the projects, the options and their places, but not the values (
 | Field | Content |
 | --- | --- |
 | `file` | Real path, and the path that is shown, relative to the root project |
-| `content`, `size`, `sha256` | The bytes that were checked, their number and their checksum. The bytes stay in memory until they have been sent |
+| `content`, `size`, `sha256` | The bytes that were checked, their number and their checksum. The plugin reads the size of the file before its content, so that a message can name it if the content does not fit into the memory. The bytes stay in memory until they have been sent |
 | `specVersion` | Version of CycloneDX that the file states |
 | `statedName`, `statedVersion` | Name and version of the main component in the file, or none |
 | `selectedBy` | Entry and project that select it |
@@ -158,9 +181,12 @@ if a `SINGLE` project gives the path. Otherwise the project of the build with th
 folder that contains the file. A file outside of every build folder, or in a build folder that two
 projects share, has no owner.
 
-**Product name and version**: first the command line, then the entry, then the option of the
-selecting project, each only if FR-010 lets it count, and finally the artifactId and the version of
-the owner. Without an owner, both have to be configured.
+**Product name and version**: first the command line, then the entry, then the element of the
+selecting project, then its property `pia.productName` or `pia.productVersion`, also from an active
+profile of its own POM, and finally the artifactId and the version of the owner. The entry, the
+element and the property count only with the origin `OWN_POM`. An inherited value is passed over
+whatever it contains. An own value that is incomplete is a problem and is not passed over. Without
+an owner, the name and the version both have to be configured.
 
 **Rules before the first token** (FR-015, FR-016):
 
@@ -175,10 +201,12 @@ the owner. Without an owner, both have to be configured.
 | None of the values that the plugin reads occurs twice | Problem |
 | The stated name and version equal the default ones | Problem, unless the project has configured the value |
 | A stated version equals the configured one | Warning. Problem if the version comes from the command line and several SBOMs are selected |
+| A stated name equals the configured one | Both are shown, with a warning if the stated name is not the artifactId of the owner either, or if there is no owner. Problem if the name comes from the command line and several SBOMs are selected |
 | Name and version are not empty and printable | Problem |
 
-None of these rules applies to an SBOM that is left out because of `skip`. A path without a file is
-left out too, if a file at this place would be left out because of `skip` (FR-004).
+"Several SBOMs" also counts the selected ones that are left out. None of these rules applies to an
+SBOM that is left out because of `skip`. A path without a file is left out too, if a file at this
+place would be left out because of `skip` (FR-004).
 
 **States**:
 
@@ -186,10 +214,10 @@ left out too, if a file at this place would be left out because of `skip` (FR-00
 | --- | --- | --- |
 | `FOUND` | `LEFT_OUT` | The skip option of its project is on (the file is not read), or its version is a SNAPSHOT version and `skipSnapshots` is on (the file is checked) |
 | `FOUND` | `READY` | All local checks have succeeded |
-| `READY` | `NOT_PUBLISHED` | No token could be obtained, or the token was refused by the check before sending |
+| `READY` | `NOT_PUBLISHED` | No token could be obtained, or the token was refused by the check before sending, or an error that nobody has foreseen came while the token for this SBOM was obtained or checked |
 | `READY` | `BEING_SENT` | The token has passed the check. The log says so before the call (FR-025) |
-| `BEING_SENT` | `ACCEPTED`, `NOT_PUBLISHED` or `UNKNOWN` | The outcome is known |
-| `READY` | `NOT_ATTEMPTED` | An earlier SBOM was not accepted |
+| `BEING_SENT` | `ACCEPTED`, `NOT_PUBLISHED` or `UNKNOWN` | The call has ended. If an error that nobody has foreseen comes before the answer has been read, the result is `UNKNOWN`. If it comes later, the answer decides |
+| `READY` | `NOT_ATTEMPTED` | An earlier SBOM was not accepted, or an error that nobody has foreseen stopped the publication before the turn of this SBOM |
 
 - An SBOM is left out because of `skip` if the option is on in the project that owns it or, for a
   file without an owner, in the project with the deepest folder that contains it (FR-004).
@@ -221,8 +249,9 @@ An answer has these fields:
 
 | Field | Content |
 | --- | --- |
-| `bodyRequested` | Whether the HTTP client ever asked for the body of the request. If not, nothing was sent. This also tells a 407 of a proxy from a 407 of a server |
+| `bodyRequested` | Whether the HTTP client ever asked for the body of the request. If not, nothing was sent, and the body is locked. This also tells a 407 of a proxy from a 407 of a server |
 | `status`, `requestId`, `location` | From the header of a complete answer, or none |
+| `proxyRefusal` | Only after the 407 of a proxy: the methods of login that it offers, why the plugin has stopped ([research.md](research.md), R16), whether Maven names a user, and whether the property of the JDK is set. Never the user or the password |
 | `body` | At most 64 KiB, and whether it was cut |
 | `failure` | If there is no complete answer: what happened, in words of the plugin |
 
@@ -231,12 +260,12 @@ The outcome is derived from it with the table of FR-025, see
 
 | Field | Content |
 | --- | --- |
-| `category` | `SUCCESS`, `AUTHENTICATION_OR_AUTHORIZATION`, `INVALID_REQUEST`, `REFUSAL`, `REDIRECT`, `SERVER_ERROR`, `UNEXPECTED_ANSWER` or `TRANSPORT_ERROR`. None if no token could be obtained |
+| `category` | `SUCCESS`, `AUTHENTICATION_OR_AUTHORIZATION`, `INVALID_REQUEST`, `REFUSAL`, `REDIRECT`, `SERVER_ERROR`, `UNEXPECTED_ANSWER` or `TRANSPORT_ERROR`. None if no token could be obtained, or after an error that nobody has foreseen |
 | `result` | `ACCEPTED`, `NOT_PUBLISHED` or `UNKNOWN` |
 | `requestId` | Request ID of PIA, or none |
 | `followUpAddress` | Address for following the processing, only shown |
 | `explanation` | Cleaned text of the server, or none |
-| `status`, `location`, `failure` | From the answer, cleaned for the message |
+| `status`, `location`, `failure`, `proxyRefusal` | From the answer, cleaned for the message |
 | `attempts` | How often the plugin has tried |
 | `proxy` | Host and port of the proxy if one was used and there was no connection to PIA, or none |
 
@@ -245,7 +274,7 @@ The outcome is derived from it with the table of FR-025, see
 | Field | Content |
 | --- | --- |
 | `subject` | Option or file |
-| `place` | POM and line, environment variable, or command line |
+| `place` | POM and line, profile of `settings.xml`, environment variable, or command line |
 | `what` | What is wrong, without quoting a refused file or a value that looks like a token |
 | `correction` | What to change |
 
@@ -277,4 +306,6 @@ reported once, with the place where it is written.
 - If a build leaves out modules of the root project, `CHECKING` warns and names them. It does not do
   so if the command line names only this goal, because the SBOMs then come from an earlier build. It
   also recognizes the option `-N`, which hides the modules from the list of projects.
+- An error that nobody has foreseen leads from `CHECKING` to `REFUSED` and from `SENDING` to
+  `STOPPED`. In a project, during `COLLECTING`, it makes the goal fail, and with it the project.
 - `STOPPED` and `DONE` end with the state of every selected SBOM (FR-030).

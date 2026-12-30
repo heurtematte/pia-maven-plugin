@@ -66,10 +66,12 @@ SC-002). A dry run of a normal project takes seconds.
   profile.
 
 **Scale/Scope**: One goal with 14 options. Projects with one module up to several hundred. SBOMs
-from some kilobytes to about 2 GB. 200 to 400 sample builds and 66 failure cases from the red teams.
+from some kilobytes to about 2 GB. Several hundred sample builds, 66 failure cases from the red
+teams and 46 from the security review of this plan.
 
 No point is left as NEEDS CLARIFICATION. Two values for releases have a default that the owner still
-has to confirm, see [Open points](#open-points).
+has to confirm, and some records still need a name and a date from the owner, see [Open
+points](#open-points).
 
 ## Constitution Check
 
@@ -79,8 +81,8 @@ Checked against version 1.3.0.
 
 | Principle | Before research | After design | How the design meets it |
 | --- | --- | --- | --- |
-| I. Security and Trusted Publishing | Pass | Pass | OIDC is the only way to authenticate. The option `tokenSource` names a way and never contains a token. The plugin checks form and audience, sends the token only to the configured address over HTTPS, follows no redirect, and stops if a network trace would print it. It shows address and audience with their origin first. [Contract](contracts/identity-token.md) |
-| II. Maven Lifecycle Integration | Pass | Pass | One goal, default phase `deploy`, off by default, own skip option. All SBOMs are checked before the first upload, and nothing is sent if a module has failed. Works with the files of the CycloneDX Maven plugin without a change to it. The publication needs no script. The copy commands in the documented job only keep files of the build job away. [Contract](contracts/maven-goal.md) |
+| I. Security and Trusted Publishing | Pass | Pass | OIDC is the only way to authenticate. The option `tokenSource` names a way and never contains a token. The plugin checks form and audience, sends the token only to the configured address over HTTPS, follows no redirect, and stops if a network trace would print it. It shows address and audience with their origin first. Maven hides these lines if somebody runs it with `-q` ([where a specification is not exact](research.md#points-where-a-specification-is-not-exact)). [Contract](contracts/identity-token.md) |
+| II. Maven Lifecycle Integration | Pass | Pass, with entry 6 below | One goal, default phase `deploy`, off by default, own skip option. All SBOMs are checked before the first upload, and nothing is sent if a module has failed. Works with the files of the CycloneDX Maven plugin without a change to it. The publication needs no script. The commands in the documented jobs fetch and copy the SBOMs, keep the other files of the build job away, and check that the files of the group filter exist. On a platform that the plugin does not know, they also obtain the token, as Principle IX allows. [Contract](contracts/maven-goal.md) |
 | III. PIA API Contract | Pass | Pass | Address, fields and answers come from PIA's code at `bf859c0`. No built-in address or audience. Nine kinds of answers with their category. Every possible cause of a 401 is named. No decision depends on a text of PIA. [Contract](contracts/pia-sbom-upload.md) |
 | IV. Reliability and Predictable Behavior | Pass | Pass | Two time limits that also hold when a server answers slowly. At most 3 attempts, for an upload only if nothing was sent. "Unknown" whenever the plugin cannot be certain. Cleaned and shortened texts. A dry run. [Contract](contracts/messages.md) |
 | V. Maintainability and Compatibility | Pass | Pass, with entries 3 and 4 below | Units with fixed borders, one justified runtime dependency, public API in one contract and in one file that a test compares. Supported versions are documented and tested |
@@ -94,16 +96,27 @@ Quality gates of the constitution:
 - **Red team**: the reports for [001](../001-secure-token-handling/red-team-findings-2026-12-28.md)
   and [003](red-team-findings-2026-12-29.md) are on record. 002 matches the trigger category
   `multi_party` and has no report. This is an accepted risk, `[red-team-skipped]`, with the reason
-  that the owner gave: "not needed".
-- **Security review**: every pull request that touches `identity`, `transport`, `service`, the
-  options for the connection, the documented jobs, `release.yml` or `.github/release/` needs one
-  before it is merged.
+  that the owner gave: "not needed". The security review of this plan has covered the workflows
+  of 002. Responsible: **the owner has to name a person**. Next review: **the owner has to set a
+  date**, at the latest before the next release. The risk ends when a red team report for 002 is on
+  record.
+- **Security review of this plan**: done on 2026-12-29, with 23 findings, none of them critical or
+  high. Their corrections are part of this plan. A number such as SEC-001 names a finding. The
+  report is the file `2026-12-29-publish-sbom-plan.md` in the folder
+  `.specify/extensions/security-review/docs/security-reviews/`.
+- **Security review of a change**: a pull request needs one before it is merged if it touches
+  - `identity`, `transport`, `service`, `json`, `text` or the options for the connection,
+  - the documented jobs and their settings files,
+  - `release.yml`, `dependency-graph.yml`, `.github/release/` or `KEYS`,
+  - in `pom.xml`, the runtime dependency or the entries of the three release plugins.
+
+  This is also true for the weekly pull request of Dependabot if it contains one of these changes.
 - **Tests and documentation** arrive with the behavior in the same pull request.
 - **Changes of PIA**: a pull request that relies on the behavior of PIA is checked against its
   current code. The contract baseline is reviewed before each release, and whenever a release of PIA
   changes its API or its threat model.
 
-Result: the gate is passed. The five entries are justified under [Complexity
+Result: the gate is passed. The six entries are justified under [Complexity
 Tracking](#complexity-tracking). None of them exposes a credential or bypasses PIA.
 
 ## Architecture
@@ -119,7 +132,7 @@ All packages are below `org.eclipse.csi.pia`.
 | `sbom` | File patterns. Reads and checks a file, and returns its bytes with the values that it states | `json` |
 | `identity` | Obtains the token by request, from a file or from a variable, checks it and protects it | `transport`, `json`, `text` |
 | `service` | What all PIA services have in common: address, header, answer, outcome. Next to it, the upload of SBOMs with its path, its body and its answer | `transport`, `identity` (only the type of the token), `json`, `text` |
-| `transport` | HTTPS calls: rules for the address, certificates, time limits, proxy, a body that is sent at most once, limited answers, network traces | The JDK |
+| `transport` | HTTPS calls: rules for the address, certificates, time limits, the proxy and the login there, a body that is sent at most once, limited answers, network traces | The JDK |
 | `json` | Reads and writes JSON. The only user of Jackson | Jackson |
 | `text` | Cleans text from outside | The JDK |
 
@@ -148,8 +161,10 @@ whether a version is a SNAPSHOT version. The repeated attempts belong to `transp
 7. The first SBOM that is not accepted ends the publication. A summary names the result of each one.
    A failure is added to the result of the session, so the build fails.
 
-Before step 6, nothing has left the computer. [data-model.md](data-model.md) describes the data and
-the states.
+Before step 6, nothing has left the computer. The goal and the listener also catch every error that
+nobody has foreseen, including a lack of memory. The build then fails with a message that names the
+step and never contains the text of the error, and an SBOM that was being sent counts as unknown.
+[data-model.md](data-model.md) describes the data and the states.
 
 ### Adding a PIA service
 
@@ -217,6 +232,7 @@ KEYS                         # Public keys of the releases
 README.md                    # Installation, supported versions of Java and Maven, goal, default
                              # phase, who registers what in PIA
 CONTRIBUTING.md
+SECURITY.md                  # How to report a weakness, and which versions get a correction
 CHANGELOG.md
 
 docs/
@@ -234,12 +250,15 @@ docs/
 ├── jenkins.md
 ├── other-platforms.md       # Also: platforms that the plugin supports, and those that PIA accepts
 ├── security.md              # Trust boundary, the three ways to get a token ranked by exposure,
-│                            # accepted is neither processed nor attested, source and signature of
-│                            # the plugin, GitHub Packages, debug logs
-├── troubleshooting.md       # Every kind of answer, CI events that PIA refuses, safe debug logs
+│                            # where a job takes the plugin from, accepted is neither processed nor
+│                            # attested, source and signature of the plugin, GitHub Packages, debug
+│                            # logs
+├── troubleshooting.md       # Every kind of answer, CI events that PIA refuses, safe debug logs,
+│                            # what to do after a token was exposed or sent to a wrong server
 ├── end-to-end-test.md
 ├── architecture.md          # C4 diagrams, packages, how to extend the plugin
-├── maintaining.md           # Checks, updates, settings of the repository
+├── maintaining.md           # Checks, updates, settings of the repository, how to answer a report
+│                            # of a weakness
 ├── release.md
 └── examples/                # See contracts/publication-job.md
 
@@ -278,6 +297,7 @@ src/it/
 ├── setup-parent/
 ├── s<story>-<scenario>-<name>/      # For example s5-14-any-depth
 ├── fc-<number>-<name>/              # For example fc-10-undefined-skip
+├── sec-<number>-<name>/             # For example sec-011a-flatten
 ├── edge-<name>/                     # Other edge cases, for example edge-offline
 └── 001-*/                           # The same for 001, for example 001-fc-07-dedicated-pom
 ```
@@ -303,12 +323,15 @@ All of them run in `mvn verify` (R25, R28):
 | `maven-invoker-plugin` | 3.10.1 | Sample builds |
 | `maven-source-plugin`, `maven-javadoc-plugin` | 3.5.0, 3.12.0 | The two other JARs of a release |
 
-Only for tests: `cyclonedx-maven-plugin` 2.9.3 and `maven-dependency-plugin` 3.11.0 in the samples,
-`cyclonedx-core-java` 13.5.0 to check the sample SBOMs, `plexus-utils` 4.3.0 to compare the file
-patterns with Maven's scanner, and `build-helper-maven-plugin` 3.9.0 to reserve the ports of the
-mock before the sample builds. In a release, the last one also tells Maven which finished files
-belong to it. Only for releases, and never in an ordinary build: `maven-gpg-plugin` 3.2.8,
-`central-publishing-maven-plugin` 0.12.0.
+Only for tests: `cyclonedx-maven-plugin` 2.9.3, `maven-dependency-plugin` 3.11.0,
+`flatten-maven-plugin` 1.10.2 and `maven-bundle-plugin` 6.2.0 in the samples, `cyclonedx-core-java`
+13.5.0 to check the sample SBOMs, `plexus-utils` 4.3.0 to compare the file patterns with Maven's
+scanner, and `build-helper-maven-plugin` 3.9.0 to reserve the ports of the mock before the sample
+builds. In a release, the last one also tells Maven which finished files belong to it. Only for
+releases, and never in an ordinary build: `maven-gpg-plugin` 3.2.8,
+`central-publishing-maven-plugin` 0.12.0. The POM names the version of these three release plugins
+and the finished files of a release, and nothing else that decides about a release
+([contract](contracts/ci-and-release.md)).
 
 ## Order of the Implementation
 
@@ -320,7 +343,7 @@ documentation comes in the same pull request.
 | 1. Foundation | POM, license, the goal without a function but with its descriptor, quality rules, `ci.yml`, `dependabot.yml`, `dependency-graph.yml`, first sample build, mock | 002, Stories 1 to 3 |
 | 2. Shared parts | `text`, `json`, `transport` with the once-only body, `sbom`, `identity`, `service` with the second service in the test code | 001, Stories 2 to 4. 003, FR-011, FR-016, FR-019 to FR-029 |
 | 3. Never by accident | Options with their places, activation, skip options, end of the build | 003, Story 3 |
-| 4. Publishing one SBOM | Selection in a single-module project, by the default file or by a list of paths, overview, upload, outcome, the documented jobs for the four platforms, the optional end-to-end test (FR-032) | 003, Stories 1, 2 and 4. 001, Story 1 |
+| 4. Publishing one SBOM | Selection in a single-module project, by the default file or by a list of paths, overview, upload, outcome, the documented jobs for the four platforms, the first run of the example for GitLab CI on a GitLab project that exists only for this trial, the optional end-to-end test (FR-032) | 003, Stories 1, 2 and 4. 001, Story 1 |
 | | *The plugin is usable from here on* | |
 | 5. Several modules | Root project and its list, patterns, owners, limited builds, order | 003, Story 5 |
 | 6. Dry run | Dry run in every situation | 003, Story 6 |
@@ -328,7 +351,7 @@ documentation comes in the same pull request.
 | 8. Architecture | The C4 diagrams, as soon as the units exist | 003, FR-044 |
 | 9. Release | `release.yml`, its scripts and tests, the settings, `docs/release.md`, how to use a version from GitHub Packages and how to check its signature (FR-033) | 003, Story 8 |
 
-Steps 2 to 4, 7 and 9 contain changes that need a security review. `dependabot.yml` and the job
+Steps 1 to 4, 7 and 9 contain changes that need a security review. `dependabot.yml` and the job
 `Workflow files` get the examples in step 4, and the job gets the release scripts in step 9. A
 scenario that needs a later step is tested there: the sample builds of 001, Stories 2 to 4, and of
 003, Story 3, scenarios 7 and 8, in step 4, and the dry run of Story 3, scenario 9, in step 6. From
@@ -415,36 +438,101 @@ These cases of specification 001 belong to the same tests:
 | 001-FC-16 | A contributor changes the Jenkinsfile in a pull request that nobody has reviewed, and the same instance builds that pull request. | The documented setup runs the target branch's Jenkinsfile, so the contributor gets no token. |
 | 001-FC-17 | The credential is created in a folder, so that only the publication job can use it. | The documentation says that PIA refuses this token because of its issuer, and does not present this setup as working. |
 
+These cases come from the security review of this plan (see [Constitution
+Check](#constitution-check)). The number is that of the finding. The findings SEC-014 and SEC-017
+concern records and need no test:
+
+| Case | When | Must |
+| --- | --- | --- |
+| SEC-001a | A parent POM names a repository, perhaps under the ID `central`, that offers another plugin under the coordinates of this one. | The documented job runs the plugin from Maven Central, never the other one. |
+| SEC-001b | The same, and Maven Central does not answer. | The job stops, and the other plugin does not run. |
+| SEC-001c | The parent POM itself lies in this repository, so the settings of the job have to allow it. | The parent POM is found, and the other plugin does not run. |
+| SEC-001d | The repository that holds the parent POM still offers the SBOM of a staged attempt that was given up. | The first job for the staged release copies the SBOM that has become public. |
+| SEC-002a | The `.mvn` folder of the repository contains only the settings file of the publication job, and the files of the build job contain `.mvn/jvm.config` and `.mvn/extensions.xml`. | The documented job of each platform loads neither of them. |
+| SEC-003a | The example for GitLab CI is copied into a pipeline with a global `before_script` and a global `MAVEN_OPTS` that names another local repository. | The publication job runs none of these commands and downloads the plugin into a new local repository. |
+| SEC-004a | On GitLab CI, code of the build job uploads a report of the type `dotenv` that the job does not declare, with `MAVEN_ARGS` and `JAVA_TOOL_OPTIONS`. | The publication job does not get these variables. |
+| SEC-004b | The publication job on GitLab CI finds no build job with the expected name in its pipeline, or two, or the download fails. | The job stops before it calls Maven. |
+| SEC-005a | The POM of a release gives one of the release plugins an option that the contract does not allow, such as another address or `autoPublish`, as an element or as a property. | `verify` fails and names the entry, before a job with a secret starts. |
+| SEC-005b | The POM of a release names no fixed version for one of the release plugins. | `verify` fails and names the plugin. |
+| SEC-006a | The proxy asks for a login and offers Digest or NTLM, alone or next to Basic. Maven names a user and a password. | The password is not sent. The message names the methods and says what to do. |
+| SEC-006b | The proxy asks for a login and offers Basic, alone or next to Negotiate. | The first request contains no login. The second one contains it, and the SBOM is sent once. |
+| SEC-006c | The proxy offers Basic next to Digest, and the user has allowed Basic with the property of the JDK. | The plugin logs in with Basic. |
+| SEC-007a | GitHub Packages offers a file that otherwise only the repository of the project has, such as an extension. | The file from GitHub Packages is not used. |
+| SEC-007b | A version of the plugin on GitHub Packages was deleted, and another JAR has the same number now. | The documented job stops, and this JAR does not run. |
+| SEC-008a | A release is started while the rules for `main` are switched off. | `check` stops and names the missing rule. |
+| SEC-008b | A commit was pushed to `main` without a pull request, below the tag or after it. | The summary names it before somebody authorizes the release. |
+| SEC-008c | The tag is moved after Maven Central has published the version and before `record` runs. | `record` creates no GitHub Release and names both commits. The version can be completed when the tag points to the right one again. |
+| SEC-009a | A change of `dependency-graph.yml` adds a trigger, a right or a secret. | The check `Workflow files` fails. |
+| SEC-010a | On an unknown platform, Maven fails, or the job is cancelled, while the token file exists. | The file is deleted, and nothing is called after a signal. |
+| SEC-011a | The Flatten Maven Plugin replaces the POM during the build, and the project names its product in its own POM. | The SBOM is published under this name. |
+| SEC-011b | The same, and a module selects its SBOM in its own POM. | The selection of the module counts. |
+| SEC-011c | The same, and a module is started alone, in its own folder or with `-pl`. Its parent POM can name it with a property, as in `<module>${parts}/api</module>`. | The plugin still recognizes it as a module and publishes nothing that only its parent selects. |
+| SEC-011d | An inherited element sets a product name, and the project's own POM sets the property `pia.productName`. | The inherited name is ignored, and the project's own one counts. |
+| SEC-011e | Another plugin, such as the Maven Bundle Plugin, gives a skipped module a POM file in another folder during the build. | The SBOM of this module is not sent, and the other SBOMs are found. |
+| SEC-011f | An active profile of `settings.xml` and the project's own POM both set the property `pia.productName`, with different values. | Nothing is sent. The message names the profile. |
+| SEC-011g | Maven does not say where a product name, or the selection of a module, was written. | Nothing is sent, and the message names the project and the option. An unknown place of another option stops nothing. |
+| SEC-012a | The signing key was revoked after a version had been signed with it. | The release workflow refuses this signature, also if it only has to complete the version. |
+| SEC-012b | Maven Central has a version that has no GitHub Release. | The summary of the next release names it. The release goes on. |
+| SEC-013a | The project has moved to another repository, and the old one still exists. | The old repository has no environment `release` any more. |
+| SEC-015a | An error that nobody has foreseen, with an invented token in its text, occurs in the goal, or at the end of the build before the first upload. | The build fails. The message names the step, the class of the error and the place in the code of the plugin, not its text. Maven's own listener is still called. |
+| SEC-015b | Such an error occurs while the second of three SBOMs is being sent. | The first one is reported as accepted, the second as unknown and the third as not attempted. |
+| SEC-015c | An SBOM does not fit into the memory of Maven. | The message gives its size and says how to give Maven more memory. |
+| SEC-016a | A server has a certificate of a trusted authority for another host, and a property of the JDK switches the check of the host name off. | The connection is refused, and the server receives no token. |
+| SEC-016b | Another plugin has replaced the default TLS context of the Java process by one that accepts every certificate. | The connection to a server with an unknown certificate is refused. |
+| SEC-016c | The connection is cut after the body, and a property of the JDK asks to repeat every request. | The server receives the SBOM once, and the result is unknown. |
+| SEC-018a | An option contains a token, or a request with a token may have reached a wrong server. | The message says whom to tell and what to do with the output. |
+| SEC-019a | A library of the tests changes the JAR while a release is built. | The second build in `verify` shows the difference. |
+| SEC-020a | A parent POM adds a library to this plugin. | The check of the examples lists it as code that can get the token, and passes only if the documentation says so. |
+| SEC-020b | The POM of the plugin has a version without a pre-release part, and an example still names an older one. | The checks fail. |
+| SEC-021a | With the dedicated POM, an SBOM states another version than the tag. | The version comes from the tag. With several SBOMs, nothing is sent. With a single one, the plugin shows both versions and warns. |
+| SEC-021b | Two changes of the main branch start two runs with the same SNAPSHOT version. | The runs follow each other as far as the platform allows it. The documentation says that the next run corrects an older SBOM. |
+| SEC-022a | A POM contains a property that starts with `pia.` and that the plugin does not know, such as `pia.skpi`. Or, for a project in which the goal does not run, it contains an unknown element in the configuration of the plugin. | The overview warns once for each place, and names the property or the element and its place. |
+| SEC-022b | A project configures a product name, and the SBOM states another one. | The overview shows both. It warns if the stated name is not the artifactId of the project either. |
+| SEC-022c | The command line names a product, several SBOMs are selected, and one of them states another name. | Nothing is sent, and the message shows both names. For a single SBOM, the overview shows both. |
+| SEC-023a | The certificate of the server cannot be verified, because it is for another host or from an unknown authority. | The message asks to check the address first, and to trust another authority only if it belongs to the user's own organization or to the operator of the server. |
+
 ### Where the cases are tested
 
 | Kind of test | Cases |
 | --- | --- |
-| Sample builds with real Maven, against the mock | FC-01 to FC-04, FC-10 to FC-18, FC-30 to FC-40, 001-FC-07, 001-FC-11 to 001-FC-14 |
-| The documented jobs and POMs, taken from `docs/examples/` | FC-25, FC-29, FC-41 to FC-44, 001-FC-01 to 001-FC-06, 001-FC-08 to 001-FC-10, 001-FC-15 to 001-FC-17 |
-| The release workflow and its scripts, with local servers | FC-05, FC-07 to FC-09, FC-19 to FC-24, FC-26, FC-28, FC-45 to FC-49 |
-| By hand on GitHub, listed in `docs/release.md` with a date and a name | FC-06, FC-27, and once also FC-49 |
+| Sample builds with real Maven, against the mock | FC-01 to FC-04, FC-10 to FC-18, FC-30 to FC-40, 001-FC-07, 001-FC-11 to 001-FC-14, SEC-006a to SEC-006c, SEC-011a to SEC-011f, SEC-015a, SEC-015c, SEC-018a, SEC-022a to SEC-022c, SEC-023a |
+| Unit tests (R25) | SEC-011g, SEC-015a, SEC-015b, SEC-016a to SEC-016c |
+| The documented jobs and POMs, taken from `docs/examples/` | FC-25, FC-29, FC-41 to FC-44, 001-FC-01 to 001-FC-06, 001-FC-08 to 001-FC-10, 001-FC-15 to 001-FC-17, SEC-001a to SEC-004b, SEC-007a, SEC-007b, SEC-010a, SEC-020a to SEC-021b |
+| The workflows and the release scripts, with local servers | FC-05, FC-07 to FC-09, FC-19 to FC-24, FC-26, FC-28, FC-45 to FC-49, SEC-005a, SEC-005b, SEC-008a to SEC-009a, SEC-012a, SEC-012b, SEC-019a |
+| By hand on GitHub or GitLab, listed in `docs/release.md` with a date and a name | FC-06, FC-27, SEC-013a, and once also FC-49 and SEC-004a |
 
-- Several cases also say what the documentation has to explain: FC-32, FC-36, FC-38 and those of 001
-  about Jenkins, extensions and audiences. A unit test looks for each of these texts on the page
-  that shows the example.
-- For the two cases that only GitHub can show, an automatic test checks the settings of the
-  environment that refuse such a run.
+- Several cases also say what the documentation has to explain: FC-32, FC-36, FC-38, SEC-020a,
+  SEC-021b and those of 001 about Jenkins, extensions and audiences. A unit test looks for each of
+  these texts on the page that shows the example.
+- For FC-06 and FC-27, an automatic test also checks the settings of the environment that refuse
+  such a run. For SEC-004a, an automatic test checks that the example contains `artifacts: false`.
 - [contracts/publication-job.md](contracts/publication-job.md#how-the-examples-are-tested) and
   [contracts/ci-and-release.md](contracts/ci-and-release.md#tests) contain the details.
 
 ## Open Points
 
-Nothing here blocks the implementation. The owner has to decide two points before the first release
-on Maven Central:
+Nothing here blocks the implementation. The owner has to decide these points before the first
+release on Maven Central:
 
 | Point | Used until then |
 | --- | --- |
+| Who is responsible for each accepted risk, and on which date it is reviewed: AR-001 and AR-002 of [001](../001-secure-token-handling/spec.md#accepted-risks), AR-001 of [003](spec.md#accepted-risks), and the missing red team for 002 (see [Constitution Check](#constitution-check)) | All of them are reviewed before each release |
+| Who answers private reports of weaknesses (`docs/maintaining.md`, `SECURITY.md`) | GitHub shows them to the maintainers of the repository |
 | Which roles on GitHub count as "maintainer", for a release and for the approval of a pull request | `admin` and `maintain` |
 | Whether Maven Central knows the namespace as `org.eclipse.csi` or only its parent `org.eclipse`. The Eclipse Foundation can answer this | `org.eclipse.csi` |
 
-Both are settings of `release.yml`. For the approval of a pull request, the settings of the
-repository count as well ([People](contracts/ci-and-release.md#settings-of-the-repository)). The
-research also lists the [points where a specification is not
+The last two are settings of `release.yml`. For the approval of a pull request, the settings of the
+repository count as well ([People](contracts/ci-and-release.md#settings-of-the-repository)). What
+only a real platform can show is checked by hand ([contract](contracts/ci-and-release.md#tests)).
+One statement needs a trial on a real server earlier: that a job on GitLab CI finds and downloads
+the files of the build job with its job token, and gets no variables from the build job
+([R24](research.md)). It was read in GitLab's source code. Step 4 of the implementation tries it on
+a private GitLab project without a paid plan that exists only for this trial. No version of the
+plugin is on Maven Central at this point, so this run ends when Maven does not find the plugin. The
+files that have arrived and the names of the variables in the job already show the result. It is
+written into R24, in place of the sentence that this was not tried.
+
+The research also lists the [points where a specification is not
 exact](research.md#points-where-a-specification-is-not-exact) and how the plan reads them.
 
 ## Complexity Tracking
@@ -456,3 +544,4 @@ exact](research.md#points-where-a-specification-is-not-exact) and how the plan r
 | 3 | Principle V asks for the conventions of Maven plugins. The goal does not publish by itself. A listener does it at the end of the session | Only then it is certain that every module has been built and tested (FR-017). Maven builds the root project first, and its SBOM list applies to modules that do not exist yet | An aggregator goal was right in 1 of 14 situations, and publishing with the last module in 8 of 14. A Maven extension would be loaded in every build that names the plugin (Story 7, SC-007). The Maven Clean Plugin wraps the listener in the same way |
 | 4 | Principle V asks for the conventions of Maven plugins. The on/off options and the time limits are declared as text, and the list of SBOMs as raw configuration, not with types of their own | FR-016 refuses every value except `true` and `false`. The skip option comes before every other check (FR-004) | With `boolean`, Maven turns a text such as `yes` or `1` into `false` without a word, so a misspelled skip option would publish. With the other types, Maven fails before the goal starts, even if the publication is skipped or not enabled (R5) |
 | 5 | Principle VII asks for examples that do not depend on a particular instance of a platform. Those for GitHub Actions do not run unchanged on GitHub Enterprise Server | It has no `cache-mode` and supports only version 3 of the artifact actions. The page next to the example says what to change | One file cannot serve both, because GitHub.com no longer accepts version 3. A second file would repeat the whole example and could differ from the first one |
+| 6 | Principle II does not allow that publication requires a custom shell script. In the examples, the separate publication job runs some commands before it calls Maven. They copy the SBOMs from the files of the build job. On GitLab CI, they also fetch these files. A job that needs Maven's group filter also checks that the files of the filter exist | FR-033 asks that nothing but the SBOMs reaches the folder in which Maven runs. No CI platform has a setting for this. On GitLab CI, the platform's own way also hands over variables that the build has chosen, such as `MAVEN_ARGS` (SEC-004). Maven gives no warning if the file of a filter is missing (SEC-001) | Without these commands, files of the build could change what Maven runs next to the token. An option of the plugin that reads the SBOMs from another folder would replace the copy step, but no specification has it. Publishing from the main build needs no such commands, but exposes the token to all the code that the build runs (001, FR-019). The commands are a part of the example. A project copies them and changes only the names in them, such as that of its build job. The upload itself is a single call of Maven |
