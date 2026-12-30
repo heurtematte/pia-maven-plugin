@@ -232,6 +232,12 @@ a line, is shown with the address and the audience and in every problem report.
 - If an inherited element sets the product name or the version, Maven does not look at the property
   `pia.productName` or `pia.productVersion` in the project's own POM. The plugin ignores the element
   (FR-010), so it has to read this property itself. Without this, the project's own name was lost.
+- Maven also prefers a value that a parent POM sets inside an `<execution>` to one that the
+  project's own POM sets at the level of the plugin or as a property. In a trial with the three
+  pairs, a goal got `enabled` = `true`, `skip` = `false` and the inherited name and list, although
+  the project's own POM set other values for all four. Maven's model still contains the project's
+  own values with their places, so the plugin takes them from there, as rule 5 of
+  [maven-goal.md](contracts/maven-goal.md#rules-for-all-options) says.
 - The Flatten Maven Plugin, which Maven's own guide recommends for `${revision}`, replaces the
   original model of the project by one without places, and the POM file as well. The place of the
   `artifactId` in the effective model stayed right.
@@ -954,6 +960,13 @@ see:
   relative folder, without a line for the version in use, and with a file `checksums.sha256` instead
   of `checksums.sha1`. With a complete list and the option `failIfMissing`, Maven stops if a line or
   the list is missing. Maven writes the list itself, and it was the same with all three versions.
+- A line with a wrong checksum for another plugin shows whether Maven uses the list, before the
+  plugin of this project runs. This call needs `failIfMissing=false`, because Maven otherwise also
+  stops if it does not find the list. With all three versions, Maven stopped at such a line for
+  `maven-help-plugin` exactly in those cases in which it also stopped a replaced plugin. If only the
+  version of Java made the profile active, or if the list was missing, had another name or was
+  searched in a relative folder, both plugins ran without a warning. Maven 3.8.9 does not know the
+  list, and the replaced plugin ran too. `maven-help-plugin` 3.6.0 refuses this version of Maven.
 - The complete list does not replace the group filter. When GitHub Packages offered another
   extension under the coordinates of the project's own one, Maven wrote this extension into the
   list, and the job then ran it. With a filter that allows only the group of the plugin from there,
@@ -1080,8 +1093,9 @@ No further library for assertions, mocks or HTTP is needed.
   (`maven.repo.local.tail`). Nothing has to be downloaded twice, and the samples use the plugin that
   has just been built.
 - Every sample runs with `-X`, also the successful ones (FR-031, SC-009; 001, SC-001). A search for
-  every token and for the credential of the token request covers all this output. A few samples also
-  run without `-X`, so that a test notices a message that only `-X` shows.
+  every token, for the credential of the token request and for the password of a proxy covers all
+  this output. A few samples also run without `-X`, so that a test notices a message that only `-X`
+  shows.
 - The ports of the mock are reserved before the sample builds, by the goal `reserve-network-port` of
   the `build-helper-maven-plugin`. A port that a hook chooses comes too late for the environment
   variables of a sample.
@@ -1106,7 +1120,7 @@ No further library for assertions, mocks or HTTP is needed.
 | `failIfNoProjects` is set | A wrong path gave a green build without a single test |
 | The mock answers by the contract baseline of the constitution unless a test asks for something else | A mock that always answers 200 proves little |
 | The mock makes its checks in the order in which PIA makes them, which was measured with a copy of the structure of PIA's endpoint | A request with several faults would get another status than from PIA |
-| The search for the token and the credential also looks for pieces of 16 characters, for their forms in Base64, in archives and in the names of files | A token inside a JAR, or a part of one, was not found |
+| The search for the token, the credential and the password of a proxy also looks for pieces of 16 characters, for their forms in Base64, in archives and in the names of files. For the password, Base64 means the form of the header `Proxy-Authorization`, together with the user | A token inside a JAR, or a part of one, was not found |
 | Each sample that shows a protection of the documented jobs also runs once without it. Foreign extensions are compiled for Java 8 | Maven 3.9.0 passed over an extension with newer class files without a word, so the sample also succeeded without the protection |
 | A unit test catches a lack of memory itself, not with `assertThrows` | JUnit throws an `OutOfMemoryError` on, and the process of all unit tests ended |
 
@@ -1288,9 +1302,12 @@ The job `release` follows four rules:
   publication and the status as separate steps, and for the removal of an upload that an earlier
   attempt has left.
 - The plugin repeats an upload by itself after a 503 or a 429, and a lost answer looks like a
-  failure. The script therefore finds every upload by its name, which contains the version, the run
-  and the commit. It removes all of them that are not being published, and reports "unknown" if the
-  list is empty after a lost answer.
+  failure. The script therefore finds every upload of this version by its component, or by its name,
+  which begins with the coordinates of the plugin and also contains the version, the run and the
+  commit. It reads the whole list and compares the whole version, because Maven Central shows 20
+  uploads on a page, and the name of `1.0.0-rc.1` also begins with `1.0.0`. It removes all of them
+  that are not being published, and no upload of another project in the same namespace. It reports
+  "unknown" if the list is empty after a lost answer.
 - The setting "Prevent self-review" of GitHub looks only at the person who started the first
   attempt. In a public example, somebody repeated a run and then authorized it. The job refuses such
   an authorization itself.
@@ -1449,7 +1466,7 @@ changed. A change of their wording is up to the maintainers.
 
 | Requirement | What the trials showed | What the plan does |
 | --- | --- | --- |
-| 001, FR-007 and SC-001 | With `-X`, Maven prints a token that somebody has written into the configuration before the goal starts. In a complete build, some plugins print every environment variable, among them a token, for example `maven-resources-plugin` and `maven-bundle-plugin` | The plugin warns as FR-006 asks. The documentation recommends the separate job, where these plugins do not run, and warns about `-X` in a complete build. The tests exclude only the configured token and the output of these two plugins |
+| 001, FR-007 and SC-001 | With `-X`, Maven prints a token that somebody has written into the configuration before the goal starts. In a complete build, some plugins print every environment variable, among them a token, for example `maven-resources-plugin` and `maven-bundle-plugin` | The plugin warns as FR-006 asks. The documentation recommends the separate job, where these plugins do not run, and warns about `-X` in a complete build. The tests exclude only the configured token |
 | 001, FR-003; 003, FR-006 and FR-008; constitution, Principle I | With `-q`, Maven hides all lines of the levels INFO and WARNING, and with them the address, the audience and every warning. The option can also stand in `.mvn/maven.config` | The plugin does not give these lines a higher level. The page about the publication job says not to use `-q` |
 | 001, FR-008 | A trace that another plugin of the same Maven run has switched on and hidden again cannot be seen | The plugin judges the values that are set when it runs (R17) |
 | 001, FR-011 | PIA's explanation of a 401 can name the event of the job, which is also a part of the token | The plugin itself shows nothing that it has read in a token, except the audiences. It shows PIA's explanation, because the maintainer needs it to correct the job |

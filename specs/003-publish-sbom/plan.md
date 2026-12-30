@@ -86,7 +86,7 @@ Checked against version 1.3.0.
 | III. PIA API Contract | Pass | Pass | Address, fields and answers come from PIA's code at `bf859c0`. No built-in address or audience. Nine kinds of answers with their category. Every possible cause of a 401 is named. No decision depends on a text of PIA. [Contract](contracts/pia-sbom-upload.md) |
 | IV. Reliability and Predictable Behavior | Pass | Pass | Two time limits that also hold when a server answers slowly. At most 3 attempts, for an upload only if nothing was sent. "Unknown" whenever the plugin cannot be certain. Cleaned and shortened texts. A dry run. [Contract](contracts/messages.md) |
 | V. Maintainability and Compatibility | Pass | Pass, with entries 3 and 4 below | Units with fixed borders, one justified runtime dependency, public API in one contract and in one file that a test compares. Supported versions are documented and tested |
-| VI. Testability and Security Verification | Pass | Pass | Every requirement of this principle has its kind of test (R25). All tests use a mock that follows the contract baseline. The outputs of all samples are searched for the tokens and for the credential of the token request. The optional test against a test PIA is documented |
+| VI. Testability and Security Verification | Pass | Pass | Every requirement of this principle has its kind of test (R25). All tests use a mock that follows the contract baseline. The outputs of all samples are searched for the tokens, for the credential of the token request and for the password of a proxy. The optional test against a test PIA is documented |
 | VII. Documentation and Transparency | Pass | Pass, with entry 5 below | Pages for each task and each CI platform, examples as real files that the tests use, C4 diagrams, troubleshooting for each kind of answer. [Contract](contracts/publication-job.md) |
 | VIII. Continuous Integration and Maven Central Publishing | Pass, with entry 1 below | Pass, with entries 1 and 2 below | Three workflows with the least rights. Pinned actions. Release only after the authorization of a second maintainer, with keys that no build code can reach. [Contract](contracts/ci-and-release.md) |
 | IX. CI Platform Independence | Pass | Pass | The plugin contains no list of platforms, instances or issuers. It asks only how the token is delivered. Platforms with the same request interface share one implementation. `env:` and `file:` work on every platform |
@@ -106,6 +106,8 @@ Quality gates of the constitution:
   `.specify/extensions/security-review/docs/security-reviews/`.
 - **Security review of a change**: a pull request needs one before it is merged if it touches
   - `identity`, `transport`, `service`, `json`, `text` or the options for the connection,
+  - `EndOfBuild`, `MavenProxy`, `Publication` or `PublicationFailure`, which handle the token, the
+    environment variables, the login of a proxy and the error that Maven prints,
   - the documented jobs and their settings files,
   - `release.yml`, `dependency-graph.yml`, `.github/release/` or `KEYS`,
   - in `pom.xml`, the runtime dependency or the entries of the three release plugins.
@@ -136,10 +138,13 @@ All packages are below `org.eclipse.csi.pia`.
 | `json` | Reads and writes JSON. The only user of Jackson | Jackson |
 | `text` | Cleans text from outside | The JDK |
 
-A unit test reads the class files with `jdeps` and fails if a package uses another one that this
-table does not allow. The first six packages are the responsibilities of the plugin. The other two
-are small helpers. `publish` reaches the rules for the address and for the network traces through
-`service`.
+A unit test reads the class files of the plugin with `jdeps` and fails if a package uses another one
+that this table does not allow. Only `transport` opens a connection. In every other package, the
+test also refuses `java.net.http.HttpClient`, `javax.net` and the classes of `java.net` and
+`java.nio.channels` that open one. It compares classes for this, because `service` describes the
+body of an upload with `HttpRequest.BodyPublisher`, which opens none (R8).
+The first six packages are the responsibilities of the plugin. The other two are small helpers.
+`publish` reaches the rules for the address and for the network traces through `service`.
 
 `maven` creates the source of the token and the client for PIA, both with Maven's proxy and the two
 time limits, and hands them to `publish`. It also tells `publish` whether Maven works offline and
@@ -196,7 +201,7 @@ with a single format nobody could say what it has to contain.
 ### Adding a token interface
 
 A platform with another request interface needs one class in `identity` and one more entry in the
-ordered list there. See
+ordered list there. The class sends its request with `transport`. See
 [contracts/identity-token.md](contracts/identity-token.md#adding-another-way-to-request-a-token).
 
 ## Project Structure
@@ -324,14 +329,14 @@ All of them run in `mvn verify` (R25, R28):
 | `maven-source-plugin`, `maven-javadoc-plugin` | 3.5.0, 3.12.0 | The two other JARs of a release |
 
 Only for tests: `cyclonedx-maven-plugin` 2.9.3, `maven-dependency-plugin` 3.11.0,
-`flatten-maven-plugin` 1.10.2 and `maven-bundle-plugin` 6.2.0 in the samples, `cyclonedx-core-java`
-13.5.0 to check the sample SBOMs, and `build-helper-maven-plugin` 3.9.0 to reserve the ports of the
-mock before the sample builds. In a release, the last one also tells Maven which finished files
-belong to it. The test of the file patterns uses the scanner that comes with `maven-core`, and needs
-no library of its own (R9). Only for releases, and never in an ordinary build: `maven-gpg-plugin`
-3.2.8, `central-publishing-maven-plugin` 0.12.0. The POM names the version of these three release
-plugins and the finished files of a release, and nothing else that decides about a release
-([contract](contracts/ci-and-release.md)).
+`maven-help-plugin` 3.6.0, `flatten-maven-plugin` 1.10.2 and `maven-bundle-plugin` 6.2.0 in the
+samples, `cyclonedx-core-java` 13.5.0 to check the sample SBOMs, and `build-helper-maven-plugin`
+3.9.0 to reserve the ports of the mock before the sample builds. In a release, the last one also
+tells Maven which finished files belong to it. The test of the file patterns uses the scanner that
+comes with `maven-core`, and needs no library of its own (R9). Only for releases, and never in an
+ordinary build: `maven-gpg-plugin` 3.2.8, `central-publishing-maven-plugin` 0.12.0. The POM names
+the version of these three release plugins and the finished files of a release, and nothing else
+that decides about a release ([contract](contracts/ci-and-release.md)).
 
 ## Order of the Implementation
 
@@ -351,7 +356,7 @@ documentation comes in the same pull request.
 | 8. Architecture | The C4 diagrams, as soon as the units exist | 003, FR-044 |
 | 9. Release | `release.yml`, its scripts and tests, the settings, `docs/release.md`, how to use a version from GitHub Packages and how to check its signature (FR-033) | 003, Story 8 |
 
-Steps 1 to 4, 7 and 9 contain changes that need a security review. `dependabot.yml` and the job
+Steps 1 to 7 and 9 contain changes that need a security review. `dependabot.yml` and the job
 `Workflow files` get the examples in step 4, and the job gets the release scripts in step 9. A
 scenario that needs a later step is tested there: the sample builds of 001, Stories 2 to 4, and of
 003, Story 3, scenarios 7 and 8, in step 4, and the dry run of Story 3, scenario 9, in step 6. From
@@ -511,8 +516,9 @@ concern records and need no test:
 
 ## Open Points
 
-Nothing here blocks the implementation. The owner has to decide these points before the first
-release on Maven Central:
+Nothing here blocks the code. The owner has to decide these points before the first release on Maven
+Central. If the repository belongs to a personal account, the point about the roles comes earlier,
+before the signing key is stored, because only one person there has a role that counts by default:
 
 | Point | Used until then |
 | --- | --- |
@@ -543,5 +549,5 @@ exact](research.md#points-where-a-specification-is-not-exact) and how the plan r
 | 2 | Principle VIII asks for releases with the official `central-publishing-maven-plugin`. A script also calls the documented Publisher API | FR-036 asks for the validation, the publication and the status as separate steps, and for the removal of earlier uploads. The official plugin has only the goals `publish` and `help` | With `autoPublish`, one call does everything. The steps would not be separate, and the plugin would report a failure if it could not read the status of a publication that goes on. The official plugin still packs, uploads and validates |
 | 3 | Principle V asks for the conventions of Maven plugins. The goal does not publish by itself. A listener does it at the end of the session | Only then it is certain that every module has been built and tested (FR-017). Maven builds the root project first, and its SBOM list applies to modules that do not exist yet | An aggregator goal was right in 1 of 14 situations, and publishing with the last module in 8 of 14. A Maven extension would be loaded in every build that names the plugin (Story 7, SC-007). The Maven Clean Plugin wraps the listener in the same way |
 | 4 | Principle V asks for the conventions of Maven plugins. The on/off options and the time limits are declared as text, and the list of SBOMs as raw configuration, not with types of their own | FR-016 refuses every value except `true` and `false`. The skip option comes before every other check (FR-004) | With `boolean`, Maven turns a text such as `yes` or `1` into `false` without a word, so a misspelled skip option would publish. With the other types, Maven fails before the goal starts, even if the publication is skipped or not enabled (R5) |
-| 5 | Principle VII asks for examples that do not depend on a particular instance of a platform. Those for GitHub Actions do not run unchanged on GitHub Enterprise Server | It has no `cache-mode` and supports only version 3 of the artifact actions. The page next to the example says what to change | One file cannot serve both, because GitHub.com no longer accepts version 3. A second file would repeat the whole example and could differ from the first one |
+| 5 | Principle VII asks for examples that do not depend on a particular instance of a platform. Those for GitHub Actions do not run unchanged on GitHub Enterprise Server. In a private project, the one for GitLab CI needs GitLab 18.3 or newer | GitHub Enterprise Server has no `cache-mode` and supports only version 3 of the artifact actions. The page next to the example says what to change. An older GitLab refuses the job token of a private project at the address where the job looks for the build job, and the job stops. The page names this version | One file cannot serve GitHub.com and GitHub Enterprise Server, because GitHub.com no longer accepts version 3. A second file would repeat the whole example and could differ from the first one. On GitLab, `artifacts: true` would work with older versions too, but the build job could then set variables of the publication job (SEC-004) |
 | 6 | Principle II does not allow that publication requires a custom shell script. In the examples, the separate publication job runs some commands before it calls Maven. They copy the SBOMs from the files of the build job. On GitLab CI, they also fetch these files. A job that needs Maven's group filter also checks that the files of the filter exist | FR-033 asks that nothing but the SBOMs reaches the folder in which Maven runs. No CI platform has a setting for this. On GitLab CI, the platform's own way also hands over variables that the build has chosen, such as `MAVEN_ARGS` (SEC-004). Maven gives no warning if the file of a filter is missing (SEC-001) | Without these commands, files of the build could change what Maven runs next to the token. An option of the plugin that reads the SBOMs from another folder would replace the copy step, but no specification has it. Publishing from the main build needs no such commands, but exposes the token to all the code that the build runs (001, FR-019). The commands are a part of the example. A project copies them and changes only the names in them, such as that of its build job. The upload itself is a single call of Maven |

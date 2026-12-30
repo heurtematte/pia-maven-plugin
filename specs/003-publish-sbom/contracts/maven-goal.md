@@ -56,7 +56,11 @@ Each `<sbom>` in `<sboms>` has these elements:
 1. The plugin configuration comes before the environment variable. The command line cannot set
    `endpoint`, `audience`, `enabled` or `sboms`.
 2. "Command line" means a `-D` property that is given to Maven or to its Java process, for example
-   in `MAVEN_OPTS`. A property in a POM or in `settings.xml` is a value from there.
+   in `MAVEN_OPTS`. A property in a POM or in `settings.xml` is a value from there. A second Maven
+   that another plugin starts has a command line of its own: `mvn release:perform -Dpia.skip=true`
+   publishes. The Maven Release Plugin hands on only the properties in its option `arguments`, as
+   in `-Darguments=-Dpia.skip=true`, and this has no effect if an element in a POM sets
+   `arguments`. The environment variable `MAVEN_ARGS` reaches both.
 3. An option that is present in the POM or on the command line but empty, or that uses a property
    without a value, is refused. The plugin does not fall back to the environment variable or to the
    default. If a parent POM also sets the option, however, Maven fills an empty element with the
@@ -71,6 +75,11 @@ Each `<sbom>` in `<sboms>` has these elements:
    than `true` or `false` on the command line is refused, unless the POM turns the option on anyway.
    `productName` and `productVersion` on the command line come before the POM, see
    [`sboms`](#sboms).
+   Maven prefers a parent POM to the project's own POM in two cases: only the parent POM sets the
+   option inside an `<execution>`, or the parent POM sets it as an element and the project as a
+   property. The plugin then takes the value of the project's own POM. For `enabled`, `skip`,
+   `skipSnapshots` and `dryRun`, it does so only if this value prevents a publication. A project
+   that wants the opposite sets the option in an `<execution>` of its own with the same ID (FR-010).
 6. A name that the plugin does not know is refused, as an element of its configuration, also inside
    `<sboms>`, or as a property on the command line that starts with `pia.`. This prefix is reserved
    for the plugin, in POMs and in `settings.xml` too. There, however, the plugin only warns, because
@@ -108,13 +117,14 @@ A project needs both only if it selects an SBOM.
 
 ### `enabled`
 
-In a build, the goal publishes only if this option is `true` for the project. It has no property for
-the command line, because a build must not publish without a decision in a POM. A POM can use a
-profile, or a property of its own with another prefix than `pia.`. If the command line names the
-goal, also next to a build as in `mvn verify pia:publish-sbom`, this is a direct call. It needs no
-activation, but a POM has to configure the plugin: the project's own POM, a parent POM or an active
-profile, in `plugins` or in `pluginManagement`. In a build with several projects, one of them is
-enough. A module whose POMs do not name the plugin selects no SBOM itself.
+In a build, the SBOMs that a project selects are published only if this option is `true` for this
+project. In a module, `false` does not hold back an SBOM that the root project selects. `skip` does.
+The option has no property for the command line, because a build must not publish without a decision
+in a POM. A POM can use a profile, or a property of its own with another prefix than `pia.`. If the
+command line names the goal, also next to a build as in `mvn verify pia:publish-sbom`, this is a
+direct call. It needs no activation, but a POM has to configure the plugin: the project's own POM, a
+parent POM or an active profile, in `plugins` or in `pluginManagement`. In a build with several
+projects, one of them is enough. A module whose POMs do not name the plugin selects no SBOM itself.
 
 ### `skip` and `skipSnapshots`
 

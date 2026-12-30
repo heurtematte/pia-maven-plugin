@@ -23,7 +23,7 @@ link to them, but do not repeat them, so the two cannot differ.
 | `publish/pom.xml` | The small dedicated POM without a parent (001, FR-019) |
 | `publish/.mvn/publish-settings.xml` | The Maven settings of the publication job. All downloads come from Maven Central (J12). A project that publishes with its own POM copies this file into its own `.mvn` folder |
 | `company/publish-settings.xml`, `company/groupId-company.txt` | The settings for a project whose parent POM or extension lies in a repository of its own, and the groups that may come from there |
-| `github-packages/publish-settings.xml`, `github-packages/groupId-github.txt`, `github-packages/checksums.sha1` | The settings for a version of the plugin from GitHub Packages, the only group that may come from there, and the checksums of all files that Maven loads in this job |
+| `github-packages/publish-settings.xml`, `github-packages/groupId-github.txt`, `github-packages/checksums.sha1` | The settings for a version of the plugin from GitHub Packages, the only group that may come from there, and the checksums of all files that Maven loads in this job. This list also contains one wrong checksum for a [check](#the-list-of-checksums) |
 | `staged-release.yml`, `staged-settings.xml` | The two later jobs that publish the SBOMs of a staged release, and the Maven settings of the first one |
 | `end-to-end.yml` | The optional test against a test PIA (FR-032), with an audience of its own |
 
@@ -35,7 +35,7 @@ written.
 
 | Rule | Reason |
 | --- | --- |
-| **J1** The job starts only after the build job has succeeded. It runs on a machine or in a container in which no code of a build has run | 001, FR-018. A home folder that both jobs share is enough for an attack: Maven 3.10 loads `~/.m2/extensions.xml` |
+| **J1** The job starts only after the build job has succeeded. It runs on a machine or in a container in which no code of a build has run, and no build has access to its home folder | 001, FR-018. A home folder that both jobs share is enough for an attack, also if it is mounted into a new container: Maven 3.10 loads `~/.m2/extensions.xml`, and the start script of Maven runs `~/.mavenrc` |
 | **J2** The platform checks out the commit that was reviewed. The job adds no Git credentials of its own, and stores none in the checkout | The POM and the `.mvn` folder come from the repository, never from the build job |
 | **J3** The checkout and the folder with the files of the build job lie next to each other, and neither contains the other. No folder above the checkout receives files of the build job. The job copies only the SBOMs into the checkout: regular files with the name `bom.json` that lie directly in a folder `target`. Each one keeps its path, such as `core/target/bom.json`. The job starts Maven in the folder of the checkout that contains the POM, never in a folder above it with `--file`. For the dedicated POM, this is `publish/`. This folder always has a `.mvn` folder, because the settings file of J12 lies there | FR-033. Another file, such as `.mvn/maven.config`, could run code that can read the token. Maven takes the first `.mvn` folder that it finds in the folder in which it is started or above it, also one that the build job has left there. With `--file=publish/pom.xml`, it took the one of the repository (001-FC-07) |
 | **J4** It runs no `git` command in the folder with the unpacked files | A `.git/config` in it can start a program |
@@ -138,27 +138,49 @@ plugin.
 
 An administrator can delete a version from GitHub Packages, and other files can then come under the
 same number. With the list, Maven stops if a file differs from its line, and also if a line or the
-complete list is missing. The list, too, has no effect if `<activeProfiles>` does not name the
-profile. A maintainer of the project writes the list once for each version of the plugin:
+complete list is missing. But Maven does not say so if it ignores the list. A maintainer of the
+project writes the list once for each version of the plugin, and checks this before the plugin runs
+for the first time:
 
-1. They call the command of the job, with the filter files in place, and add
-   `-Daether.artifactResolver.postProcessor.trustedChecksums.record=true` and `-Dpia.skip=true`.
-   Maven then writes `.mvn/checksums.sha1`, and nothing is published.
-2. They compare the two lines of the plugin, for its JAR and its POM, with those in the immutable
-   GitHub Release of this version. This is necessary, because Maven also writes down a file that was
-   replaced.
-3. They commit the list in the same change that raises the version in the command.
+1. They raise the version in the command of the job. Then they begin a new file
+   `.mvn/checksums.sha1` with three lines. Two belong to the plugin, for its JAR and its POM. They
+   come from the file that is attached to the immutable GitHub Release of exactly this version,
+   never from the text of its page, because this text can still change. The third line comes from
+   the example. It has a wrong checksum, 40 zeros, for the JAR of `maven-help-plugin`, which the job
+   does not use.
+2. They check that Maven uses the list. With the filter files in place, they call the command of the
+   job, but with `org.apache.maven.plugins:maven-help-plugin:3.6.0:help` in place of the goal of the
+   plugin, and add `-Daether.artifactResolver.postProcessor.trustedChecksums.failIfMissing=false`.
+   Maven has to stop, and its message has to name the 40 zeros. Otherwise it does not use the list,
+   and would run a replaced plugin without a warning. There are three usual reasons: Maven is older
+   than 3.9.0, `<activeProfiles>` does not name the profile, or the list has another name or lies in
+   another folder. They correct this before they go on.
+3. They call the command itself, with the same option and with `-Dpia.skip=true`. Maven compares the
+   two files before it runs the plugin. If one of them was replaced, Maven stops, and no code of the
+   plugin has run. This only holds if the command and the two lines name the same version. With this
+   option, Maven says nothing about a file without a line, and a replaced plugin would run.
+4. Only if this call has succeeded, they repeat it with the same local Maven repository, and with
+   `-Daether.artifactResolver.postProcessor.trustedChecksums.record=true` in place of the option of
+   step 2. Maven then adds the other lines, and nothing is published. A replaced file would not stop
+   this call, and Maven would write it down. The local repository of step 3 prevents this, because
+   it contains the two files that Maven has compared.
+5. They check that the two lines of the plugin are still the same, and that the list has no other
+   line for the plugin. A line for a second version shows that step 3 has compared nothing. Then
+   they commit the list together with the new version in the command.
+
+The line with the zeros stays in the list, and the project repeats step 2 after each change of the
+settings file.
 
 Each line has the form that `sha1sum` prints: the checksum in lower case, two spaces and the path in
 a Maven repository, such as `org/eclipse/csi/pia-maven-plugin/1.0.0/pia-maven-plugin-1.0.0.jar`.
-With the dedicated POM, the list names only the plugin, its library and the POMs that these two
-need. With the project's own POM, it also names the parent POMs of the project, the POMs that it
-imports and its extensions, and is renewed when they change. Maven 3.9.0 compares only SHA-1. This
-is enough here, because an attacker would have to find another file with the checksum of an existing
-one.
+With the dedicated POM, the other lines name only the plugin, its library and the POMs that these
+two need. With the project's own POM, the list also names the parent POMs of the project, the POMs
+that it imports and its extensions, and is renewed when they change. Maven 3.9.0 compares only
+SHA-1. This is enough here, because an attacker would have to find another file with the checksum of
+an existing one.
 
 The list does not replace the filter. In the trials, GitHub Packages offered another extension under
-the coordinates of one from `company`. Without the filter for GitHub Packages, step 1 wrote this
+the coordinates of one from `company`. Without the filter for GitHub Packages, Maven wrote this
 extension down, and the job then ran it.
 
 ## Rules for each platform
@@ -212,7 +234,10 @@ extension down, and the job then ran it.
   1. It asks for the successful jobs of its own pipeline:
      `$CI_API_V4_URL/projects/$CI_PROJECT_ID/pipelines/$CI_PIPELINE_ID/jobs`, with
      `scope=success&per_page=100`. Without `per_page`, GitLab returns only the 20 newest jobs, and
-     the build job is one of the oldest.
+     the build job is one of the oldest. By its source code, GitLab accepts the job token at this
+     address only from version 18.3 on. On an older instance, the job of a private project stops
+     here. The page names this version, and says that `artifacts: true` is no way around it, because
+     the build job could then set variables.
   2. It looks for the build job by its name, and stops if there is not exactly one. It compares only
      the beginning of each entry, with the fields `id`, `status`, `stage` and `name` in this order,
      because a stage or a user can have the same name.
@@ -227,7 +252,9 @@ extension down, and the job then ran it.
   stops.
 - The job runs in the official image of Maven. This image has no `jq`, `unzip` or `python3`, so the
   commands use only `curl`, the tools of the system and `jar --extract` of the JDK. `tags` name
-  runners that start a new container or a new machine for each job.
+  runners that start a new container or a new machine for each job. Their setting `volumes` names
+  neither the home folder nor `~/.m2`, because such a folder keeps the files of the build job (J1).
+  The file of the job does not show this setting, so the page says it.
 - `GIT_STRATEGY: clone`: GitLab makes a new checkout of the commit in the project folder. It uses
   the job token for this, which cannot be used after the job has ended (J2).
 - `inherit` with `default: false` and `variables: false`. Otherwise, a global `before_script` of the
@@ -257,9 +284,11 @@ extension down, and the job then ran it.
   branches by itself. The job discovers no pull requests from the same repository, because these
   always run their own Jenkinsfile. If it discovers pull requests from forks, it trusts nobody.
 - The publication stage has `beforeAgent true`, a condition on the branch or the tag, and an agent
-  of its own that has not run a build. With the dedicated POM, the condition is `buildingTag()`.
-  Jenkins cannot tell whether a branch or a tag is protected, so the text asks to protect them in
-  the repository (J8). The first step is `deleteDir()`, because an agent keeps its workspace.
+  of its own that has not run a build. If this agent is a container, neither its home folder nor
+  `~/.m2` is mounted from its host, although the documentation of Jenkins shows this as a way to
+  save downloads (J1). With the dedicated POM, the condition is `buildingTag()`. Jenkins cannot tell
+  whether a branch or a tag is protected, so the text asks to protect them in the repository (J8).
+  The first step is `deleteDir()`, because an agent keeps its workspace.
 - `disableConcurrentBuilds()`, so that the runs of one branch follow each other.
 - `stash` in the build stage contains only the SBOMs. The publication stage checks out into a folder
   `checkout` and calls `unstash` in a folder `files` next to it, never in the workspace itself. The
@@ -377,14 +406,15 @@ Maven and Java. The last one is in the documentation of Maven Central:
 | The publication job sets no option that writes the memory of Maven into a file, such as `-XX:+HeapDumpOnOutOfMemoryError`, because this file contains the token | 001, FR-019 |
 | A token for PIA alone is recommended, because each service that receives a shared token could use it with the others | 001, edge case |
 | Extensions run in the publication job, and so do the libraries that a POM or a parent POM adds to this plugin. How the dedicated POM avoids this | 001-FC-06, 001-FC-09, SEC-020a |
-| From where Maven downloads the plugin in this job, and what a project does whose parent POM or extension lies in another repository. After the first setup of the group filter, the project tests it once: with an empty filter file, the job has to fail | SEC-001a, SEC-001c |
+| What changes in the job with the dedicated POM: it runs only for a protected tag, Maven starts in the folder `publish/`, never above it with `--file`, and gets `-Dpia.productVersion` from the name of the tag. The page of each platform shows these lines | 001-FC-07, SEC-021a |
+| From where Maven downloads the plugin in this job, and what a project does whose parent POM or extension lies in another repository, with the command that prints the filter file directly before the call of Maven. After the first setup of the group filter, the project tests it once: with an empty filter file, the job has to fail | SEC-001a, SEC-001c |
 | In a project with staged releases, the normal publication job runs neither for a tag nor for a commit with the version of the release. An SBOM that is published during the staging stays in PIA as the latest version | FR-033; Story 7, scenario 7 |
 | The version of the plugin in the command wins over the one in a POM. A new parent POM does not change it, and Dependabot does not see it, so somebody has to raise it, above all after a security fix | SEC-020 |
-| A version of the plugin on GitHub Packages can be replaced under its number. How the list of checksums is written and compared, and that each new version needs a new list. After the first setup, the project tests it once: without the list, the job has to fail | SEC-007b |
+| A version of the plugin on GitHub Packages can be replaced under its number. How the list of checksums is written and compared, how a project checks with `maven-help-plugin` that Maven uses it, before the plugin runs for the first time, and that each new version needs a new list. After the first setup, the project tests it once: without the list, the job has to fail | SEC-007b |
 | On Jenkins, everyone who can change a job can publish, and a credential in a folder does not work | 001-FC-15, 001-FC-17 |
 | On Jenkins, the multibranch job discovers no pull requests from the same repository. If it discovers those from forks, it trusts nobody | 001-FC-16 |
 | On Jenkins, a new tag is not built by itself: somebody starts its build, or the job has build strategies for the tags and for the branches. Jenkins does not know which of them are protected, so the project protects them in the repository | 001, FR-018 |
-| On Jenkins, the agent of the publication stage is started with the option against links in a stash, and Jenkins itself is new enough for it | FC-25 |
+| On Jenkins, the agent of the publication stage is started with the option against links in a stash, and Jenkins itself is new enough for it. Jenkins gives no warning if the option is missing, so the project looks once: the page "System Information" of this agent shows `hudson.FilePath.ALLOW_UNTAR_SYMLINK_RESOLUTION` with the value `false` | FC-25 |
 | On GitLab CI, a file that the pipeline includes from another project can add a job that gets a token. Such a file is named by its full commit SHA, and a remote file with `integrity` | SEC-020 |
 | On GitLab CI, a schedule or an access token with the scope `api` can start a pipeline on a protected branch, so whoever controls one can publish. An access token gets the smallest scope and the shortest life. The variables of such a pipeline replace those in the settings of the project, such as `PIA_ENDPOINT`, so they could send the token to another address. "Minimum role to use pipeline variables" is therefore `no_one_allowed`, unless the project needs such variables | SEC-020 |
 | Two runs of one branch can end in another order than they have started. The next run then corrects an older SBOM. This also stands on the page for GitLab CI | SEC-021b |
@@ -408,7 +438,7 @@ Maven and Java. The last one is in the documentation of Maven Central:
 | Sample: parent POM | The real `parent-pom.xml` with the variable `true`, `false`, `0`, `no` and without it | FC-29 |
 | Sample: files of the build job | The commands and the folders of each example in a project with `project-pom.xml`, followed by the real goal. The `.mvn` folder of the project contains only the settings file. The files of the build job contain `.mvn/maven.config`, `.mvn/jvm.config` and `.mvn/extensions.xml`, which would leave a trace. The SBOMs arrive at the mock, and there is no trace | FC-25, SEC-002a |
 | Sample: repository of a parent POM | A parent POM names a repository, also under the ID `central`, that offers another plugin under the same coordinates. The documented job runs the right plugin. It stops if Maven Central does not answer. If the parent POM itself lies in this repository, it is found, and the other plugin does not run. If the filter file is missing, the job stops before it calls Maven | SEC-001a, SEC-001b, SEC-001c |
-| Sample: GitHub Packages | A folder stands in for GitHub Packages. It holds a copy of an extension that otherwise only the repository of the project has, and in a second case another JAR under the number of the plugin. Neither runs. In a third case, `checksums.sha1` names only an older version of the plugin: the job stops | SEC-007a, SEC-007b |
+| Sample: GitHub Packages | A folder stands in for GitHub Packages. It holds a copy of an extension that otherwise only the repository of the project has, and in a second case another JAR under the number of the plugin. Neither runs. In a third case, `checksums.sha1` names only an older version of the plugin: the job stops. In a fourth case, the check with `maven-help-plugin` stops and names the wrong checksum. It goes on if the list has another name | SEC-007a, SEC-007b |
 | Sample: dedicated POM with another version | The SBOM states another version than the tag. With several SBOMs, nothing is sent. With a single one, both versions are shown | SEC-021a |
 | Sample: staged twice | A repository offers the public attempt. The local Maven repository of the user still holds the abandoned one, and so does the repository of the parent POM. PIA receives the public file, also in a second run | FC-41, FC-43, SEC-001d |
 | Sample: copy fails | The copy for the third module fails. The mock receives nothing | FC-44 |
@@ -421,4 +451,4 @@ has to appear, because a sample that can never fail proves nothing.
 No test needs a CI platform. What only a real platform can show is listed in `docs/release.md`,
 together with the manual checks of a release: that each example runs there, and that it publishes
 nothing from another branch. For GitLab CI, this also includes a build job that uploads variables
-without declaring them (SEC-004a).
+without declaring them (SEC-004a), and for Jenkins, the option against links in a stash.

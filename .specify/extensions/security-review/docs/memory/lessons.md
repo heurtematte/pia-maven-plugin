@@ -1,8 +1,8 @@
 # Lessons from the Security Reviews
 
-Each lesson was confirmed by a trial or in the source code, as its last line says. "Tested" means
-real builds on one computer with invented tokens. The reasons are in
-`specs/003-publish-sbom/research.md`.
+Each lesson was confirmed by a trial, in the source code or in the documentation, as its last line
+says. "Tested" means real builds and tools on one computer with invented tokens. The reasons are in
+`specs/003-publish-sbom/research.md` and in the reports that the [index](INDEX.md) lists.
 
 ## Fixed coordinates do not decide which plugin runs
 
@@ -106,3 +106,81 @@ missing.
 JDK to the unsafe one. Two of them need a Java process that has the property from the start.
 
 **Evidence**: tested (SEC-016).
+
+## A list of checksums does not help if the replaced file writes it
+
+Maven can write a list of checksums itself. It does so at the end of the build, after the goal of a
+downloaded plugin has run, and it writes down a replaced file like a genuine one. An option such as
+`-Dpia.skip=true` does not help, because it is code of the genuine plugin.
+
+**Rule**: the lines of the plugin come from the file that is attached to its immutable release, and
+they are in the list before the plugin runs for the first time. The command names the same version.
+Maven gives no warning if it ignores the list, so a line with a wrong checksum for another plugin
+first has to stop Maven. A second call with the same local repository then adds the other lines.
+
+**Evidence**: tested with Maven 3.8.9, 3.9.0, 3.9.16 and 3.10.3 (SEC-024).
+
+## A new container can contain a folder of the build
+
+A folder of the host that is mounted into a new container still contains the files of earlier jobs.
+Maven 3.10 loads `~/.m2/extensions.xml`, and the start script of every version runs `~/.mavenrc`.
+The file of a job on GitLab CI does not show the volumes of its runner.
+
+**Rule**: no build has access to the home folder of a job that can obtain an identity token. The
+page for each platform says which setting decides about this.
+
+**Evidence**: tested with Maven 3.9.0, 3.9.16 and 3.10.3, not on a real runner (SEC-025).
+
+## GitHub names the pull request that has introduced a commit
+
+For a commit, GitHub names the pull request that has introduced it, not the one that has brought it
+to `main`. The result of a pull request into another branch therefore counts as merged and approved,
+also after this branch has come to `main`.
+
+**Rule**: a check of a commit asks for a pull request that was merged into `main` of this
+repository, alone or as a part of a stack, and for the checks of the run that the push to `main` has
+started.
+
+**Evidence**: public data of another repository, and a script with prepared answers (SEC-027).
+
+## A job that was skipped or cancelled has not failed
+
+By default, GitHub skips every job after a skipped one. The usual conditions against this, such as
+`!failure()` or `always()`, also start a job after one that was cancelled or has not run.
+
+**Rule**: each job of a release, and `All checks passed`, names the result `success` of every job
+that it needs. No other result counts.
+
+**Evidence**: the documentation of GitHub, and a small program with its rules (SEC-028, SEC-035).
+
+## A value inside the execution of a parent POM wins
+
+Maven prefers a value that a parent POM sets inside an `<execution>` to one that the project sets at
+the level of the plugin or as a property. A project's own `<enabled>false</enabled>` then has no
+effect.
+
+**Rule**: the plugin takes the project's own value from the model of Maven. An own value that
+prevents a publication always counts.
+
+**Evidence**: tested with Maven 3.9.0, 3.9.16 and 3.10.3 (SEC-033).
+
+## Maven prints the text of a cause
+
+Maven prints the message of the exception that is attached to the one of a plugin, also without `-e`
+and `-X`. The HTTP client of the JDK repeats parts of a wrong answer in its messages, and such an
+answer can contain the token.
+
+**Rule**: a failure of the plugin contains only a text of the plugin, never another exception. A
+test gives an answer that is not correct HTTP.
+
+**Evidence**: tested with Java 17, 21 and 25 and with Maven 3.9.0, 3.9.16 and 3.10.3 (SEC-031).
+
+## A review of merged changes needs two commits
+
+Without an argument, the command for the review of a branch compares the current commit with `main`.
+For changes that are already on `main`, this comparison is empty, and the report has no findings.
+
+**Rule**: such a review gets `main` and the last commit before the changes, and its report names
+both.
+
+**Evidence**: tested with Git 2.43.0 (SEC-042).

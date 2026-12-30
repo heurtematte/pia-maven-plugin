@@ -8,6 +8,7 @@ review reads this file first. Every review adds a row to the first table.
 | Document | Type | Date | Risk | Findings | OWASP |
 |---|---|---|---|---|---|
 | .specify/extensions/security-review/docs/security-reviews/2026-12-29-publish-sbom-plan.md | plan | 2026-12-29 | MEDIUM | C:0 H:0 M:9 L:4 | A02,A03,A04,A06,A07,A08,A09,A10 |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-30-publish-sbom-tasks.md | tasks | 2026-12-30 | MEDIUM | C:0 H:0 M:4 L:14 | A01,A02,A03,A06,A07,A08,A09,A10 |
 
 ## Lessons
 
@@ -21,6 +22,13 @@ review reads this file first. Every review adds a row to the first table.
 | [The exit code of GnuPG does not show a revoked key](lessons.md#the-exit-code-of-gnupg-does-not-show-a-revoked-key) | Signatures, `KEYS` |
 | [Another plugin can replace the POM during the build](lessons.md#another-plugin-can-replace-the-pom-during-the-build) | Where a value was configured, which project is the root project |
 | [Some protections need a test that fails without them](lessons.md#some-protections-need-a-test-that-fails-without-them) | `transport`, the mock, TLS, repeated requests |
+| [A list of checksums does not help if the replaced file writes it](lessons.md#a-list-of-checksums-does-not-help-if-the-replaced-file-writes-it) | The list of checksums, GitHub Packages, how a project changes to a new version of the plugin |
+| [A new container can contain a folder of the build](lessons.md#a-new-container-can-contain-a-folder-of-the-build) | The examples for GitLab CI and Jenkins, the page for a runner or an agent |
+| [GitHub names the pull request that has introduced a commit](lessons.md#github-names-the-pull-request-that-has-introduced-a-commit) | The job `check`, the rules for `main`, the approval of a release |
+| [A job that was skipped or cancelled has not failed](lessons.md#a-job-that-was-skipped-or-cancelled-has-not-failed) | The conditions of a job in a workflow, `All checks passed` |
+| [A value inside the execution of a parent POM wins](lessons.md#a-value-inside-the-execution-of-a-parent-pom-wins) | An option of the goal, values from a parent POM |
+| [Maven prints the text of a cause](lessons.md#maven-prints-the-text-of-a-cause) | Exceptions and messages of the plugin, `transport` |
+| [A review of merged changes needs two commits](lessons.md#a-review-of-merged-changes-needs-two-commits) | A task for a security review, the rules for a pull request that needs one |
 
 ## Accepted Risks
 
