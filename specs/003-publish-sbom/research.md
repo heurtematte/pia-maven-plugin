@@ -441,7 +441,8 @@ piece while it is sent.
 ### R9. File patterns
 
 **Decision**: A class of about 60 lines with the usual signs of Maven, `*`, `**` and `?`. A test
-compares it with the scanner that Maven's own plugins use. That scanner is only a test dependency.
+compares it with the scanner that Maven's own plugins use. The test takes the one that comes with
+`maven-core`, and the plugin does not use it.
 
 - A text with `*` or `?` is a pattern, and any other text is a path. In both, `\` counts as `/`. At
   the end of a pattern, `/` stands for `/**`.
@@ -475,6 +476,10 @@ the current module in front of it, and an inherited list would mean other files 
 - *`plexus-utils`, Maven's scanner, at run time*: a second runtime dependency, because Maven does
   not hand it to a plugin. By default it follows links, and a loop of links ended in an
   `OutOfMemoryError`. It passes over folders that it cannot read without a word.
+- *`plexus-utils` 4.3.0 as a test dependency*: Maven uses one version of a library for the main code
+  and for the tests, so this one would replace that of `maven-core`. It no longer contains the class
+  `Xpp3Dom`, which the plugin needs to read Maven's model (R3), and the main code would not compile.
+  The scanners of both versions gave the same results.
 - *Its notation `%regex[...]`*: hardly known, and not needed for a file name. See "Points where a
   specification is not exact".
 

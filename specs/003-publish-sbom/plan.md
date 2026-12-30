@@ -325,12 +325,12 @@ All of them run in `mvn verify` (R25, R28):
 
 Only for tests: `cyclonedx-maven-plugin` 2.9.3, `maven-dependency-plugin` 3.11.0,
 `flatten-maven-plugin` 1.10.2 and `maven-bundle-plugin` 6.2.0 in the samples, `cyclonedx-core-java`
-13.5.0 to check the sample SBOMs, `plexus-utils` 4.3.0 to compare the file patterns with Maven's
-scanner, and `build-helper-maven-plugin` 3.9.0 to reserve the ports of the mock before the sample
-builds. In a release, the last one also tells Maven which finished files belong to it. Only for
-releases, and never in an ordinary build: `maven-gpg-plugin` 3.2.8,
-`central-publishing-maven-plugin` 0.12.0. The POM names the version of these three release plugins
-and the finished files of a release, and nothing else that decides about a release
+13.5.0 to check the sample SBOMs, and `build-helper-maven-plugin` 3.9.0 to reserve the ports of the
+mock before the sample builds. In a release, the last one also tells Maven which finished files
+belong to it. The test of the file patterns uses the scanner that comes with `maven-core`, and needs
+no library of its own (R9). Only for releases, and never in an ordinary build: `maven-gpg-plugin`
+3.2.8, `central-publishing-maven-plugin` 0.12.0. The POM names the version of these three release
+plugins and the finished files of a release, and nothing else that decides about a release
 ([contract](contracts/ci-and-release.md)).
 
 ## Order of the Implementation
