@@ -1,0 +1,39 @@
+# Weekly updates. An administrator switches on the security updates in the settings of the
+# repository. They wait neither for the weekly update nor for the 7 days, but they follow the rules
+# under `ignore`.
+version: 2
+
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # A major version belongs to no group and gets a pull request of its own.
+      maven-minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # The libraries of Maven that the plugin is compiled against set the oldest supported version
+      # of Maven, so maintainers raise them by hand. Always use `update-types` here: a rule with a
+      # range of versions or with a name alone also holds back security updates.
+      - dependency-name: "org.apache.maven:*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]

@@ -1,0 +1,133 @@
+# Checks every pull request and every change on the main branch.
+#
+# This workflow runs code that nobody has reviewed yet. It never gets a secret, a right to write or
+# an identity token.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# No rights by default. Each job names those that it needs.
+permissions: {}
+
+# No job restores or saves a cache. A pull request can therefore leave nothing behind that a build
+# of the main branch or a release uses.
+cache-mode: none
+
+# A new commit in a pull request stops the run of the previous one. On the main branch, every commit
+# keeps its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: Java ${{ matrix.java }}, Maven ${{ matrix.maven }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the source
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every supported version of Java, the oldest supported Maven, and the newest version of
+        # each supported line of Maven. The checksum is the SHA-512 that the Maven project
+        # publishes.
+        include:
+          - java: 17
+            maven: 3.9.0
+            maven-sha512: 1ea149f4e48bc7b34d554aef86f948eca7df4e7874e30caf449f3708e4f8487c71a5e5c072a05f17c60406176ebeeaf56b5f895090c7346f8238e2da06cf6ecd
+          - java: 21
+            maven: 3.9.16
+            maven-sha512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+          - java: 25
+            maven: 3.10.3
+            maven-sha512: 7d3df2acfb4fd2a6e0e2bd19509e336484cc7c205e6c26bdba4cf5656a6513ee64d97e8de0350eb484b8e905c9b4b0058b9a14086293fed788599b593a3c16ff
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java ${{ matrix.java }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Install Maven ${{ matrix.maven }}
+        env:
+          MAVEN_VERSION: ${{ matrix.maven }}
+          MAVEN_SHA512: ${{ matrix.maven-sha512 }}
+        run: |
+          archive="$RUNNER_TEMP/maven.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
+          echo "$MAVEN_SHA512  $archive" | sha512sum --check --strict
+          tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Build and run all checks
+        run: mvn --batch-mode --show-version verify
+
+      - name: Keep the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-java-${{ matrix.java }}-maven-${{ matrix.maven }}
+          path: |
+            target/surefire-reports/
+            target/invoker-reports/
+            target/it/**/build.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+  workflows:
+    name: Workflow files
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the source
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # By default, this action lets the check pass although it has found something, or could not
+      # read a file. The two last inputs change that.
+      - name: Check the workflows and dependabot.yml with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          persona: auditor
+          annotations: true
+          advanced-security: false
+          strict-collection: true
+
+      # The runner brings Java and Maven.
+      - name: Check them with the rules of the project
+        if: ${{ !cancelled() }}
+        run: mvn --batch-mode --show-version test -Dtest=WorkflowRulesTest
+
+  # The only check that the rule for the main branch requires. Its name stays the same when a
+  # version of Java or Maven changes. GitHub counts a skipped check as passed, so this one always
+  # runs and compares all results.
+  required:
+    name: All checks passed
+    if: ${{ always() }}
+    needs: [verify, workflows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Compare the results of the other jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: test "$RESULTS" = "success success"
