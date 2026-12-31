@@ -58,6 +58,10 @@ Rules:
   every project that Maven knows, except skipped ones. `pia.enabled`, `pia.endpoint`, `pia.audience`
   and `pia.sboms` set no option either. On the command line, they are refused like an unknown name.
   In the other places, they lead to a warning that names the element to write.
+- Inside `<sboms>`, only `<sbom>` is known, and inside `<sbom>` only `<file>`, `<productName>`,
+  `<productVersion>` and `<latest>`. Every other element there counts as unknown, also one with the
+  name of an option, such as `<skip>`. Otherwise, an SBOM that somebody wants to hold back would be
+  published.
 - Text directly inside `<sboms>` or `<sbom>`, and an element that occurs twice in one `<sbom>`, are
   problems too. Maven does not notice them, because the list is raw configuration. The plugin cannot
   see a text that stands next to another element, because Maven's model does not contain it.
@@ -196,7 +200,7 @@ an owner, the name and the version both have to be configured.
 | Every folder below a pattern can be read | Problem |
 | No real path is selected twice | Problem with both places |
 | No two SBOMs have the same product name and version | Problem with both files |
-| The file is a regular file of at most about 2 GB | Problem |
+| The file is a regular file that can be read, of at most about 2 GB | Problem |
 | The file is one JSON object in UTF-8, at most 1000 levels deep. It identifies itself as CycloneDX and states its version | Problem. Nothing from the file is quoted |
 | None of the values that the plugin reads occurs twice | Problem |
 | The stated name and version equal the default ones | Problem, unless the project has configured the value |
@@ -262,7 +266,7 @@ The outcome is derived from it with the table of FR-025, see
 | --- | --- |
 | `category` | `SUCCESS`, `AUTHENTICATION_OR_AUTHORIZATION`, `INVALID_REQUEST`, `REFUSAL`, `REDIRECT`, `SERVER_ERROR`, `UNEXPECTED_ANSWER` or `TRANSPORT_ERROR`. None if no token could be obtained, or after an error that nobody has foreseen |
 | `result` | `ACCEPTED`, `NOT_PUBLISHED` or `UNKNOWN` |
-| `requestId` | Request ID of PIA, or none |
+| `requestId` | Request ID of the answer, or none, and whether it has the form that PIA uses |
 | `followUpAddress` | Address for following the processing, only shown |
 | `explanation` | Cleaned text of the server, or none |
 | `status`, `location`, `failure`, `proxyRefusal` | From the answer, cleaned for the message |
@@ -302,7 +306,9 @@ reported once, with the place where it is written.
   and inside a pattern the alphabetical order (FR-024).
 - If one project in which the goal runs and which is not skipped asks for a dry run, the whole
   publication is a dry run.
-- The version of the plugin has to be the same in all project settings.
+- If at least one project takes part, the version of the plugin has to be the same in all project
+  settings, also in those of a skipped project. The plugin compares the versions before it reads the
+  other values ([research.md](research.md), R2).
 - If a build leaves out modules of the root project, `CHECKING` warns and names them. It does not do
   so if the command line names only this goal, because the SBOMs then come from an earlier build. It
   also recognizes the option `-N`, which hides the modules from the list of projects.

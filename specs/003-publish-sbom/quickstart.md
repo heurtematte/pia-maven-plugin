@@ -57,8 +57,16 @@ mvn verify -DskipTests -Dinvoker.test='s5-14-*'
 
 Expected: only the samples of Story 5, scenario 14, run. The names of the folders in `src/it/` begin
 with the story and the scenario, with the number of a failure case, or with `edge`. Those of 001
-begin with `001`. A sample whose parent POM comes from `setup-parent` needs this folder in the list
-too, for example `-Dinvoker.test='setup-parent,s7-*'`.
+begin with `001`.
+
+Two folders prepare files for other samples: `setup-parent` the parent POMs, and
+`setup-repositories` the repositories for the commands of the documented jobs. A sample that needs
+these files runs in a second call, without `clean` in between:
+
+```sh
+mvn verify -DskipTests -Dinvoker.test='setup-*'
+mvn verify -DskipTests -Dinvoker.test='s7-*'
+```
 
 ## 4. By hand, against the mock PIA
 

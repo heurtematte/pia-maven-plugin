@@ -55,7 +55,7 @@ server for PIA and the token service, based on the HTTP server of the JDK (R25).
 **Project Type**: Maven plugin, one module.
 
 **Performance Goals**: The complete checks of a pull request take less than 15 minutes (002,
-SC-002). A dry run of a normal project takes seconds.
+SC-002).
 
 **Constraints**:
 
@@ -80,14 +80,14 @@ Checked against version 1.3.0.
 
 | Principle | Before research | After design | How the design meets it |
 | --- | --- | --- | --- |
-| I. Security and Trusted Publishing | Pass | Pass | OIDC is the only way to authenticate. The option `tokenSource` names a way and never contains a token. The plugin checks form and audience, sends the token only to the configured address over HTTPS, follows no redirect, and stops if a network trace would print it. It shows address and audience with their origin first. Maven hides these lines if somebody runs it with `-q` ([where a specification is not exact](research.md#points-where-a-specification-is-not-exact)). [Contract](contracts/identity-token.md) |
+| I. Security and Trusted Publishing | Pass | Pass, with entry 8 below | OIDC is the only way to authenticate. The option `tokenSource` names a way and never contains a token. The plugin checks form and audience, sends the token only to the configured address over HTTPS, follows no redirect, and stops if a network trace would print it. It shows address and audience with their origin first. Maven hides these lines if somebody runs it with `-q` ([where a specification is not exact](research.md#points-where-a-specification-is-not-exact)). [Contract](contracts/identity-token.md) |
 | II. Maven Lifecycle Integration | Pass | Pass, with entry 6 below | One goal, default phase `deploy`, off by default, own skip option. All SBOMs are checked before the first upload, and nothing is sent if a module has failed. Works with the files of the CycloneDX Maven plugin without a change to it. The publication needs no script. The commands in the documented jobs fetch and copy the SBOMs, keep the other files of the build job away, and check that the files of the group filter exist. On a platform that the plugin does not know, they also obtain the token, as Principle IX allows. [Contract](contracts/maven-goal.md) |
 | III. PIA API Contract | Pass | Pass | Address, fields and answers come from PIA's code at `bf859c0`. No built-in address or audience. Nine kinds of answers with their category. Every possible cause of a 401 is named. No decision depends on a text of PIA. [Contract](contracts/pia-sbom-upload.md) |
 | IV. Reliability and Predictable Behavior | Pass | Pass | Two time limits that also hold when a server answers slowly. At most 3 attempts, for an upload only if nothing was sent. "Unknown" whenever the plugin cannot be certain. Cleaned and shortened texts. A dry run. [Contract](contracts/messages.md) |
 | V. Maintainability and Compatibility | Pass | Pass, with entries 3 and 4 below | Units with fixed borders, one justified runtime dependency, public API in one contract and in one file that a test compares. Supported versions are documented and tested |
 | VI. Testability and Security Verification | Pass | Pass | Every requirement of this principle has its kind of test (R25). All tests use a mock that follows the contract baseline. The outputs of all samples are searched for the tokens, for the credential of the token request and for the password of a proxy. The optional test against a test PIA is documented |
 | VII. Documentation and Transparency | Pass | Pass, with entry 5 below | Pages for each task and each CI platform, examples as real files that the tests use, C4 diagrams, troubleshooting for each kind of answer. [Contract](contracts/publication-job.md) |
-| VIII. Continuous Integration and Maven Central Publishing | Pass, with entry 1 below | Pass, with entries 1 and 2 below | Three workflows with the least rights. Pinned actions. Release only after the authorization of a second maintainer, with keys that no build code can reach. [Contract](contracts/ci-and-release.md) |
+| VIII. Continuous Integration and Maven Central Publishing | Pass, with entry 1 below | Pass, with entries 1 and 2 below | Three workflows with the least rights. Pinned actions. Release only after the authorization of a second maintainer, with keys that no build code can reach. A version that goes only to GitHub Packages is a pre-release, not a release in the sense of this principle (FR-043). [Contract](contracts/ci-and-release.md) |
 | IX. CI Platform Independence | Pass | Pass | The plugin contains no list of platforms, instances or issuers. It asks only how the token is delivered. Platforms with the same request interface share one implementation. `env:` and `file:` work on every platform |
 
 Quality gates of the constitution:
@@ -113,10 +113,14 @@ Quality gates of the constitution:
   This is also true for the weekly pull request of Dependabot if it contains one of these changes.
 - **Tests and documentation** arrive with the behavior in the same pull request.
 - **Changes of PIA**: a pull request that relies on the behavior of PIA is checked against its
-  current code. The contract baseline is reviewed before each release, and whenever a release of PIA
-  changes its API or its threat model.
+  current code, as `docs/maintaining.md` says. The contract baseline is reviewed before each
+  release, and whenever a release of PIA changes its API or its threat model.
+- **Approval of a pull request**: the rule for `main` asks for it, and for the passed checks, as
+  soon as an administrator has made the
+  [settings of the repository](contracts/ci-and-release.md#settings-of-the-repository). The changes
+  before that come without an approval, see entry 7 below.
 
-Result: the gate is passed. The six entries are justified under [Complexity
+Result: the gate is passed. The eight entries are justified under [Complexity
 Tracking](#complexity-tracking). None of them exposes a credential or bypasses PIA.
 
 ## Architecture
@@ -291,13 +295,14 @@ src/test/java/org/eclipse/csi/pia/
 └── project/                 # Rules for packages, descriptor, options, samples, examples, workflows
 
 src/test/resources/
-├── public-api.txt           # Approved goals, options and defaults
+├── public-api.txt           # Approved goals, options, defaults and environment variables
 └── sbom/                    # Valid files in 1.4 to 1.7, and wrong files
 
 src/it/
 ├── invoker.properties
 ├── settings.xml
-├── setup-parent/
+├── setup-parent/                   # Parent POMs for other samples
+├── setup-repositories/             # Repositories for the samples of the documented jobs
 ├── s<story>-<scenario>-<name>/      # For example s5-14-any-depth
 ├── fc-<number>-<name>/              # For example fc-10-undefined-skip
 ├── sec-<number>-<name>/             # For example sec-011a-flatten
@@ -531,6 +536,11 @@ could authorize a release. The settings for releases, the signing key and the fi
 therefore wait for the official repository. If the project needs a test version earlier, the owner
 first adds the role `write` to the setting, until the move. The code does not wait for the move.
 
+As soon as the rule for `main` is active, however, every merge needs a second person with write
+access. This person counts as a maintainer for the approval
+([People](contracts/ci-and-release.md#settings-of-the-repository)). For a release, the role of this
+person counts only if the owner has added it to the setting.
+
 What only a real platform can show is checked by hand
 ([contract](contracts/ci-and-release.md#tests)). One statement needs a trial on a real server
 earlier: that a job on GitLab CI finds and downloads the files of the build job with its job token,
@@ -554,3 +564,5 @@ exact](research.md#points-where-a-specification-is-not-exact) and how the plan r
 | 4 | Principle V asks for the conventions of Maven plugins. The on/off options and the time limits are declared as text, and the list of SBOMs as raw configuration, not with types of their own | FR-016 refuses every value except `true` and `false`. The skip option comes before every other check (FR-004) | With `boolean`, Maven turns a text such as `yes` or `1` into `false` without a word, so a misspelled skip option would publish. With the other types, Maven fails before the goal starts, even if the publication is skipped or not enabled (R5) |
 | 5 | Principle VII asks for examples that do not depend on a particular instance of a platform. Those for GitHub Actions do not run unchanged on GitHub Enterprise Server. In a private project, the one for GitLab CI needs GitLab 18.3 or newer | GitHub Enterprise Server has no `cache-mode` and supports only version 3 of the artifact actions. The page next to the example says what to change. An older GitLab refuses the job token of a private project at the address where the job looks for the build job, and the job stops. The page names this version | One file cannot serve GitHub.com and GitHub Enterprise Server, because GitHub.com no longer accepts version 3. A second file would repeat the whole example and could differ from the first one. On GitLab, `artifacts: true` would work with older versions too, but the build job could then set variables of the publication job (SEC-004) |
 | 6 | Principle II does not allow that publication requires a custom shell script. In the examples, the separate publication job runs some commands before it calls Maven. They copy the SBOMs from the files of the build job. On GitLab CI, they also fetch these files. A job that needs Maven's group filter also checks that the files of the filter exist | FR-033 asks that nothing but the SBOMs reaches the folder in which Maven runs. No CI platform has a setting for this. On GitLab CI, the platform's own way also hands over variables that the build has chosen, such as `MAVEN_ARGS` (SEC-004). Maven gives no warning if the file of a filter is missing (SEC-001) | Without these commands, files of the build could change what Maven runs next to the token. An option of the plugin that reads the SBOMs from another folder would replace the copy step, but no specification has it. Publishing from the main build needs no such commands, but exposes the token to all the code that the build runs (001, FR-019). The commands are a part of the example. A project copies them and changes only the names in them, such as that of its build job. The upload itself is a single call of Maven |
+| 7 | The quality gates ask that a maintainer approves every pull request before it is merged. The changes before the rule for `main` is active come without an approval | The rule needs a second person with write access, because GitHub does not let authors approve their own pull requests, and its required check needs `ci.yml` on `main`. The repository of a personal account does not have such a person from the beginning (decision of the owner, 2026-12-31) | With the rule before the first change, nobody could merge the files that make the checks possible. Three things make up for the exception: another maintainer reads all files of `main` at the last commit before the rule, the code that handles the token is merged only after that, and the first security review of the code covers all these changes. No version of the plugin exists at this point |
+| 8 | Principle I asks that the plugin shows the address of PIA and where it comes from, before it obtains a token. If somebody runs Maven with `-q`, Maven hides this line | Whoever sets `-q` asks Maven to show errors only. The documented jobs do not use it, and the page about the publication job says not to use it (decision of the owner, 2026-12-31) | At the level `ERROR`, which `-q` does not hide, every successful publication would print error lines, although this level is for the reason of a failure ([contract](contracts/messages.md#rules-for-every-message)). A refusal to publish with `-q` would fail builds that only want a short log |

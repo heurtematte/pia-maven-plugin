@@ -149,9 +149,10 @@ small listener in front of Maven's own `ExecutionListener`. It needs no Maven ex
   plugin, by the class name of its `InvocationHandler`, and otherwise adds one. The first listener
   that Maven calls at the end does the work and leaves a mark. Any other one finds the mark and does
   nothing.
-- Each entry contains the version of the plugin, and whether its execution takes part. Two versions
-  in one build are refused. The listener compares the versions before it reads anything else of the
-  entries. The keys of these two values keep their names and types in every later version.
+- Each entry contains the version of the plugin, and whether its execution takes part. If at least
+  one execution takes part, two versions in one build are refused, also if one of them comes from a
+  skipped project. The listener compares the versions before it reads anything else of the entries.
+  The keys of these two values keep their names and types in every later version.
 
 **Rationale**:
 
@@ -319,8 +320,11 @@ selects.
   refusal would go too far: a POM can already contain a property such as `pia.version` that has
   nothing to do with the plugin. The warning does not say that the property has no effect, because a
   POM can use it, as in `<enabled>${pia.enabled}</enabled>`.
-- The known names come from the descriptor of the plugin (`Parameter.getExpression()`), so the code
-  has no second list of them.
+- The known names of the options come from the descriptor of the plugin
+  (`Parameter.getExpression()`), so the code has no second list of them. The descriptor does not
+  describe the content of `sboms`, which is raw configuration. Inside the list, the plugin knows
+  only `<sbom>` and its four elements. It refuses every other name there, also that of an option
+  such as `skip`, because the SBOM that somebody wants to hold back would otherwise be published.
 - Options that are also meant for the command line, such as the product name, are ordinary options.
   They are not declared as read-only.
 - All `-D` names start with `pia.`. The CycloneDX Maven plugin shows why: its property `outputName`
@@ -1442,7 +1446,7 @@ showed.
 
 | Point | Reason | See |
 | --- | --- | --- |
-| An unknown element in the configuration, a path outside of `<file>` as far as Maven's model contains it, an element that occurs twice in one `<sbom>`, and an unknown property on the command line that starts with `pia.` are refused, also in a project that is not enabled | With `<skipp>true</skipp>`, Maven only warns and the plugin would publish. Of two paths in one `<sbom>`, one would be lost without a word | R5 |
+| An unknown element in the configuration, inside `<sboms>` also one with the name of an option, a path outside of `<file>` as far as Maven's model contains it, an element that occurs twice in one `<sbom>`, and an unknown property on the command line that starts with `pia.` are refused, also in a project that is not enabled | With `<skipp>true</skipp>`, Maven only warns and the plugin would publish. Of two paths in one `<sbom>`, one would be lost without a word | R5 |
 | An SBOM that states one of the values that the plugin reads twice is refused | The service behind PIA can read the other value | R7 |
 | A folder below a pattern that cannot be read is a problem | An SBOM could be missing without a word | R9 |
 | A warning names the modules that a limited build leaves out | The SBOM of the whole product can be incomplete | R10 |
@@ -1450,7 +1454,7 @@ showed.
 | The upload comes after all goals of a Maven run | It is the only place at which all modules are known to have succeeded | R1 |
 | A token of more than 64 KiB, or one that repeats a member, is refused | A larger value is a wrong file. A repeated `aud` has no clear meaning | R21 |
 | Projects of one build that differ in `tokenSource`, the time limits or `allowHttpOnLoopback` are refused, not only those with another address or audience (FR-006) | A build has one connection | [Goal](contracts/maven-goal.md) |
-| Two versions of the plugin in one build are refused | Only one of them can publish the entries of both | R2 |
+| Two versions of the plugin in one build are refused if at least one project takes part | Only one of them can publish the entries of both | R2 |
 | An unknown property in a POM that starts with `pia.`, and an unknown element in a project in which the goal does not run, lead to a warning | A misspelled skip option in such a place would publish an SBOM without a word | R5 |
 | A product name or a version in `settings.xml` that hides the one of the project's own POM stops the publication | Maven no longer tells the project's own value, and the SBOM would be stored under another name without a word | R3 |
 | Every documented publication job has Maven settings that name the only allowed repositories | A repository in a POM or a parent POM can supply another file in the place of the plugin | R24 |
@@ -1467,7 +1471,7 @@ changed. A change of their wording is up to the maintainers.
 | Requirement | What the trials showed | What the plan does |
 | --- | --- | --- |
 | 001, FR-007 and SC-001 | With `-X`, Maven prints a token that somebody has written into the configuration before the goal starts. In a complete build, some plugins print every environment variable, among them a token, for example `maven-resources-plugin` and `maven-bundle-plugin` | The plugin warns as FR-006 asks. The documentation recommends the separate job, where these plugins do not run, and warns about `-X` in a complete build. The tests exclude only the configured token |
-| 001, FR-003; 003, FR-006 and FR-008; constitution, Principle I | With `-q`, Maven hides all lines of the levels INFO and WARNING, and with them the address, the audience and every warning. The option can also stand in `.mvn/maven.config` | The plugin does not give these lines a higher level. The page about the publication job says not to use `-q` |
+| 001, FR-003; 003, FR-006 and FR-008; constitution, Principle I | With `-q`, Maven hides all lines of the levels INFO and WARNING, and with them the address, the audience and every warning. The option can also stand in `.mvn/maven.config` | The plugin does not give these lines a higher level. The page about the publication job says not to use `-q`. Entry 8 of [Complexity Tracking](plan.md#complexity-tracking) gives the reason |
 | 001, FR-008 | A trace that another plugin of the same Maven run has switched on and hidden again cannot be seen | The plugin judges the values that are set when it runs (R17) |
 | 001, FR-011 | PIA's explanation of a 401 can name the event of the job, which is also a part of the token | The plugin itself shows nothing that it has read in a token, except the audiences. It shows PIA's explanation, because the maintainer needs it to correct the job |
 | 001, FR-016 | The plugin sees only that the platform offers no token. It cannot tell a missing right from a platform without such a service | One message names both causes |

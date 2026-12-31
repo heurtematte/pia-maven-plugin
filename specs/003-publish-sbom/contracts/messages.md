@@ -44,7 +44,7 @@ Tests check the facts.
 | The project selects SBOMs | At the end of the build, if every project succeeds, they are published. If the project asks for a dry run, they are only checked and shown |
 | `skip` is on | Skipped, and where the option was set |
 | Not enabled and not called directly, also if the project asks for a dry run | Not enabled, and how to enable it |
-| A module without a selection of its own | It selects no SBOM itself |
+| A project without a selection of its own: a module, or a root project with modules | It selects no SBOM itself |
 
 If a project has failed or was not built, one line at the end of the build says that nothing is
 published. This line exists only if the goal has run in at least one project that would publish. If
@@ -86,7 +86,8 @@ loaded the plugin.
 | Both names, if the configured one and the one in the SBOM differ. With a warning, if the name in the SBOM is not the artifactId of the project to which the SBOM belongs either, or if the SBOM belongs to no project | FR-008, FR-016 |
 | The latest flag as a request | FR-008 |
 
-A dry run shows the same overview and ends with:
+A dry run shows the same overview. Only the first line differs: it says that the SBOMs would be
+published, not that they are. The overview then ends with:
 
 ```text
 [INFO] Dry run: nothing was sent, and no token was obtained.
@@ -171,7 +172,8 @@ and the result of the SBOM is "not published".
 | Fact | When |
 | --- | --- |
 | The failing step, the file with its size, product name and version, category and result | Always |
-| The request ID of PIA, or that an answer without one may come from another server, such as a proxy | After an answer |
+| The status of the answer or, if there is no complete answer, what happened instead | Always |
+| The request ID of the answer. If there is none, or if it has another form than PIA uses, also that the answer may come from another server, such as a proxy | After an answer |
 | Every possible cause, none presented as certain | An answer with several causes, such as 401. For a 401, those of FR-027 |
 | PIA's explanation, cleaned | If there is one |
 | The SBOM may have been stored, publishing again may duplicate it, and another file under this name and version may replace it | Result unknown |
@@ -187,7 +189,7 @@ and the result of the SBOM is "not published".
 | What to do next: check each cause, and ask the administrators of PIA with the request ID | 401 |
 | What to do next: correct the value that the explanation names | 422 |
 | What to do next: read the explanation. The configured address may be wrong, the service behind PIA may not accept this version of CycloneDX, or a server in between may not accept the size | Any other 4xx |
-| What to do next: ask the administrators of PIA, with the request ID if there is one, whether the SBOM has been stored. If an answer has no request ID, first check the configured address. To publish again, send the same file | Result unknown |
+| What to do next: ask the administrators of PIA, with the request ID if there is one, whether the SBOM has been stored. If the answer has no request ID, or one in another form than PIA uses, first check the configured address. To publish again, send the same file | Result unknown |
 | What to do next: check the address, the network and the proxy, then start the job again | No connection to PIA |
 
 ### A proxy that asks for a login
@@ -220,6 +222,8 @@ be missing.
 [ERROR] Error: java.lang.NullPointerException at <class, method, file and line>.
 [ERROR] Its text is not shown, because it could contain a secret.
 ```
+
+The sample is shortened. The table counts:
 
 | Fact | When |
 | --- | --- |

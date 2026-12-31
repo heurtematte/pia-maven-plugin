@@ -199,7 +199,9 @@ checks and wait for a maintainer.
 ### Measurable Outcomes
 
 - **SC-001**: 100% of the changes on the main branch passed every check and were approved by a
-  maintainer before they were merged.
+  maintainer before they were merged. This counts from the moment at which the branch rule that
+  FR-006 needs is active. The plan records the changes before it as an exception to the
+  constitution.
 - **SC-002**: For 95% of pull requests, the complete result is available in under 15 minutes.
 - **SC-003**: Every pull request is checked with 100% of the supported versions of Java and 100% of
   the supported Maven lines.

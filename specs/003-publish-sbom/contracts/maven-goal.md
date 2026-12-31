@@ -35,7 +35,7 @@ connection with this one.
 | `dryRun` | `pia.dryRun` | none | `false` |
 | `sboms` | none | none | Single-module project: `bom.json` in the build folder. Otherwise none |
 | `latest` | `pia.latest` | none | `true` |
-| `productName` | `pia.productName` | none | artifactId of the project to which the SBOM belongs |
+| `productName` | `pia.productName` | none | artifactId of the project to which the SBOM belongs, see [`sboms`](#sboms) |
 | `productVersion` | `pia.productVersion` | none | Version of this project |
 | `tokenSource` | `pia.tokenSource` | none | See [identity-token.md](identity-token.md) |
 | `connectTimeoutSeconds` | `pia.connectTimeoutSeconds` | none | `10` |
@@ -87,14 +87,17 @@ Each `<sbom>` in `<sboms>` has these elements:
    plugin. The same warning names a property such as `pia.enabled`, which looks like an option but
    sets none. On the command line, such a property is refused. The plugin also only warns about an
    unknown element in a project in which the goal does not run. Maven alone would only warn, or say
-   nothing. An option of another goal of this plugin counts as known.
+   nothing. An option of another goal of this plugin counts as known. Inside `<sboms>`, however,
+   only `<sbom>` and the four elements of the table above are known. An option such as `skip` has no
+   effect there, so the plugin treats its name like an unknown one.
 7. All SBOMs of a build go to one installation. Projects that select an SBOM but have different
    connection settings (`endpoint`, `audience`, `tokenSource`, the two time limits and
    `allowHttpOnLoopback`) make the publication fail.
 8. A mistake in one project in which the goal runs stops the publication of the complete build, even
    if this project is not enabled. So does a wrong value of `skip` or `skipSnapshots` in any other
    project that Maven knows. Skipped projects are not checked, and nothing is checked if no project
-   would publish or make a dry run.
+   would publish or make a dry run. If one would, however, all projects in which the goal runs need
+   the same version of the plugin, also the skipped ones.
 
 ### `endpoint` and `audience`
 
@@ -113,7 +116,9 @@ path of the service. It refuses:
 `audience` is the exact text that the installation expects. The plugin warns if it names another
 host than `endpoint`, see [identity-token.md](identity-token.md).
 
-A project needs both only if it selects an SBOM.
+A project needs both only if it selects an SBOM. If no project of the build selects one, the
+publication fails anyway. Its message then also names an address or an audience that is missing in a
+project that would publish or make a dry run.
 
 ### `enabled`
 
@@ -130,7 +135,10 @@ projects, one of them is enough. A module whose POMs do not name the plugin sele
 
 `skip` comes before everything else. For a skipped project, the plugin does not look at its other
 options and leaves out the SBOMs that belong to it, even if the root project selects them.
-`maven.deploy.skip` and the skip options of other plugins have no effect.
+`maven.deploy.skip` and the skip options of other plugins have no effect on the publication. The
+CycloneDX Maven plugin, however, writes no SBOM for a module with `maven.deploy.skip`, from its
+version 2.7.11 on. A path to this SBOM then makes the publication fail, and a pattern does not find
+it.
 
 `skipSnapshots` leaves out every SBOM whose product version is a SNAPSHOT version. It counts if the
 project that selects the SBOM or the one to which it belongs turns it on. The plugin checks these
@@ -170,6 +178,14 @@ the SBOMs that these select. After a direct call, `enabled` does not count, as i
   prefer the inherited element. A value in `settings.xml` counts as inherited. If it hides such a
   property of the project's own POM, the publication fails, because Maven no longer tells the
   project's own value. The command line, or an element in the project's own POM, avoids this.
+- The options `productName`, `productVersion` and `latest` of a project count only for the SBOMs
+  that this project selects itself. If the root project selects the SBOM of a module, the values in
+  the entry and the options of the root project count, not those of the module.
+- An SBOM belongs to the module that selects it in its own POM, and otherwise to the project of the
+  build whose build folder contains it. In a single-module project, a file that is given by its path
+  always belongs to the project. The project to which an SBOM belongs supplies the default name and
+  version, and its `skip` holds the SBOM back. If an SBOM belongs to no project, its name and its
+  version have to be configured (FR-008).
 - `pia.productName` and `pia.productVersion` on the command line apply to every SBOM of the build
   and come before the POM. If several SBOMs are selected, the plugin refuses each one that states
   another name or another version. For a single one, it shows both values (FR-016).

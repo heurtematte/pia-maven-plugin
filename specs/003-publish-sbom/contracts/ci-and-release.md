@@ -83,11 +83,11 @@ builds use the contributor's own Maven settings.
 
 The only trigger is a push to `main`. The only right is `contents: write`, because GitHub accepts
 the list of dependencies with no smaller one. It is the only right to write outside of
-`release.yml`. The workflow has one job with two steps, the checkout and the action. It has no
-second job, no condition, no variable and no input for the action, because each of them could run
-other code next to this right. A `concurrency` group lets only one run work at a time, as the rules
-of `zizmor` ask. GitHub cancels a waiting run when a newer one arrives. This is enough, because only
-the newest list counts.
+`release.yml`. The workflow has one job with two steps, the checkout and the action, and a time
+limit of 15 minutes. It has no second job, no condition, no variable and no input for the action,
+because each of them could run other code next to this right. A `concurrency` group lets only one
+run work at a time, as the rules of `zizmor` ask. GitHub cancels a waiting run when a newer one
+arrives. This is enough, because only the newest list counts.
 
 The action `advanced-security/maven-dependency-submission-action` starts Maven and the plugin
 `depgraph-maven-plugin`, and passes the token with this right on to them. A compromised version of
@@ -119,9 +119,11 @@ update of this action therefore needs a security review.
 | Leave one update out of a group | Add the exact version to `ignore` in `dependabot.yml`, with the reason as a comment. Or write `@dependabot ignore <name> minor version`, which also holds back security fixes in this range |
 | Raise the oldest version of Maven | Change the property `version.maven`, the entry of the oldest version in `ci.yml` with its checksum, the documentation and the changelog. Then decide on the version number of the release |
 | Add a version of Java or a line of Maven | Add an entry to the list in `ci.yml` and to the documentation |
+| Take over a new version of a supported line of Maven | Dependabot does not propose it. Before each release at the latest, replace the entry of this line in `ci.yml` together with its checksum, and the version in the documentation. The same applies to the Maven of `release.yml` |
 | Handle an alert for a library of Maven | It is not delivered with the plugin. Dismiss the alert with this reason, or raise the version |
 | Judge an update | Passing checks do not prove that an update is harmless. GitHub raises no alert for a pinned action, only `zizmor` reports it. GitHub raises none for a build plugin either, only the weekly updates cover it. These updates need a security review, also if they are a part of the weekly pull request: an action in `release.yml`, `dependency-graph.yml` or `docs/examples/`, one of the three release plugins, and the runtime dependency |
 | Decide whether a change needs a security review | The page contains the complete list "Security review of a change" of the [plan](../plan.md#constitution-check). Some of these changes never come with an update, such as those of `KEYS`, of the release scripts and of the packages `json` and `text` |
+| Approve a pull request | Check that it follows the constitution. If it relies on the behavior of PIA, compare it with the current code of PIA, not only with the contract. Check that it corrects every diagram in `docs/architecture.md` that it makes wrong, and that it adds an entry to `CHANGELOG.md` if users notice the change |
 | Merge | A text such as `[skip ci]` in the message prevents the checks on the main branch |
 | Review a change of the checks | A pull request that changes a workflow, a rule or a test is judged by its own version of them. Review these changes first |
 | Handle an alert for an indirect library | Dependabot cannot always propose a fix. Then set the fixed version by hand in the main POM |
@@ -187,14 +189,17 @@ who can push has the role `write`, so nobody could authorize a release there.
 
 ### Jobs
 
-| Job | Runs | Rights | Secrets | Task |
-| --- | --- | --- | --- | --- |
-| `check` | Always | Read contents, pull requests, actions, packages | None | Checks who starts what, and decides what to do |
-| `build` | For a new version | Read contents | None | `mvn verify` on the commit. Hands over three JARs and their SHA-256 |
-| `verify` | After `build` | Read contents | None | Checks the content of the JARs and of the POM, builds a second time and compares. Writes the summary for the person who authorizes |
-| `release` | After `verify`, or after `check` if a version is only completed | Read contents, actions, packages | The four of the environment | Signs, uploads, publishes, waits |
-| `record` | After `release`, not for a rehearsal | Write contents | None | Creates the GitHub Release |
-| `packages` | After `record`, if wanted | Read contents, write packages | None | Stores the files on GitHub Packages |
+| Job | Runs | Rights | Secrets | Time limit | Task |
+| --- | --- | --- | --- | --- | --- |
+| `check` | Always | Read contents, pull requests, actions, packages | None | 15 minutes | Checks who starts what, and decides what to do |
+| `build` | For a new version | Read contents | None | 30 minutes | `mvn verify` on the commit. Hands over three JARs and their SHA-256 |
+| `verify` | After `build` | Read contents | None | 15 minutes | Checks the content of the JARs and of the POM, builds a second time and compares. Writes the summary for the person who authorizes |
+| `release` | After `verify`, or after `check` if a version is only completed | Read contents, actions, packages | The four of the environment | 180 minutes | Signs, uploads, publishes, waits |
+| `record` | After `release`, not for a rehearsal | Write contents | None | 15 minutes | Creates the GitHub Release |
+| `packages` | After `record`, if wanted | Read contents, write packages | None | 15 minutes | Stores the files on GitHub Packages |
+
+All jobs that call Maven use the same fixed pair, `Java 21, Maven 3.9.16`, which is also one of the
+checks in `ci.yml`. `docs/release.md` names it for a person who builds a release again.
 
 Every job takes the scripts from the main branch, never from the tagged commit. What it builds,
 signs or publishes comes from the commit that `check` has found. It reads the tag again only to make
@@ -527,9 +532,10 @@ It contains, so that any authorized maintainer can release (FR-040):
 - the account at Maven Central: who can sign in, a second factor, access only to the namespace of
   the plugin if possible, and when its token expires and is renewed;
 - before a release: the comparison of the contract baseline with the current PIA, the accepted
-  risks, as with every pull request, the container image, the Maven plugins and the version of this
-  plugin in `docs/examples/`, the choice of the number (FR-039), and the migration notes for a new
-  major version;
+  risks, as with every pull request, the newest version of each supported line of Maven in `ci.yml`
+  and `release.yml`, the container image, the Maven plugins and the version of this plugin in
+  `docs/examples/`, the choice of the number (FR-039), and the migration notes for a new major
+  version;
 - the first release: the commit in `HISTORY_BEGINS`, after which the list of commits without an
   approved pull request begins. It is the last commit before the rules for `main` were active. After
   a move that is no transfer by GitHub, it is the last commit from the old repository, because the
@@ -537,15 +543,20 @@ It contains, so that any authorized maintainer can release (FR-040):
 - how to start and authorize a release, and what to do for each message. After the approval of the
   pull request of a release, nobody pushes to it again, because `check` asks for an approval of its
   last commit;
+- after a release: a pull request sets the next version in `pom.xml`, with the ending `-SNAPSHOT`;
 - a tag that somebody has moved: an administrator switches the rule for tags off, lets the tag point
   to the commit that the message names, and switches the rule on again;
 - a version on Maven Central that no maintainer has released: the token counts as stolen, see above,
   and the users are told;
-- how to build a release again and compare it, with the known exceptions: the same main version of
-  Java, new files that everybody can read (umask 002 or 022), and the signatures;
+- how to build a release again and compare it, with the versions of Java and Maven of `release.yml`
+  and with the known exceptions: the same main version of Java, new files that everybody can read
+  (umask 002 or 022), and the signatures;
 - the manual checks below, each with its date and a name;
 - a move of the repository: push all tags to the new one, make all settings again, and never use an
-  old number. The secrets come last, after the checks below that need none. Before the first release
+  old number. A pull request enters the new address wherever the old one stands, above all in
+  `pom.xml` and in `docs/examples/github-packages/`, takes the role `write` out of
+  `MAINTAINER_ROLES` if the owner has added it, and sets `HISTORY_BEGINS` as described for the first
+  release. The secrets come last, after the checks below that need none. Before the first release
   from the new one, delete the environment `release` of the old one, which also deletes its secrets,
   and archive the old one. If GitHub itself transfers the repository, there is no old one, and these
   two steps are not needed.
@@ -557,11 +568,11 @@ It contains, so that any authorized maintainer can release (FR-040):
 | `ci.yml`, `dependency-graph.yml`, `dependabot.yml` | `zizmor`, the rule of our own, a rule for the job `All checks passed`, and a unit test that compares the versions in `ci.yml` with the POM and the documentation. Wrong versions of `dependency-graph.yml` have to fail, and so does a new workflow with a right to write, and an `All checks passed` that leaves out another job in `needs`, does not always run, or accepts a cancelled job, a skipped one or an empty list | 002, Stories 1 to 3; SEC-009a |
 | `release.yml` | Rules for the text of the file: the only trigger, the tag in the name of each run, no cache, no secret outside of the environment except in the comparisons of `check`, no secret in the `env` of the workflow or of a whole job, the signing key only in the step that signs, key and token never in the same step, only the named goals and no phase in `release`, exactly the options of this contract on the command line, every artifact taken by its number, rights to write only in `record` and `packages`, and the conditions of these two jobs, of `release` and of the steps that do not run for every target. Wrong versions of the file have to fail, among them one in which `release` accepts a skipped or cancelled `verify` for a new version, and one in which `packages` accepts a skipped `record` | FC-19, FC-22, FC-23 |
 | Checks before the credentials | The script with prepared answers of GitHub, also with wrong settings of the environment, with an authorization by the person who started or repeated the run, with rules for `main` that are incomplete or come from two rule sets, with a direct push and a changed merge below the tag, with a direct push after the tag, with a tag on the merge commit of a pull request into another branch that has come to `main` since, once without and once with a successful run of the push to `main`, with a commit whose checks have passed only in a pull request, and with a foreign version on Maven Central. The result of an upper part of a stack on `main` is accepted | FC-05, FC-07, FC-28, the settings for FC-06 and FC-27, SEC-008a, SEC-008b, SEC-012b |
-| Finished files | A changed, a missing and an additional file. Maven is not called | FC-20, FC-24, FC-26 |
+| Finished files | A changed, a missing and an additional file. Maven is not called. A JAR without the text of the license, and a plugin JAR without the right descriptor | FC-20, FC-24, FC-26; Story 8, scenario 2 |
 | POM and second build | The script of `verify` with wrong POMs: a parent, a module, a profile, a repository for libraries and one for plugins, a build extension, `reporting`, `distributionManagement`, a release plugin with another address, with `autoPublish`, with a library of its own or without a version, an execution of `attach-artifact` that names another file, the properties `centralBaseUrl`, `autoPublish` and `gpg.executable`, a project name with `${env.MAVEN_GPG_KEY}`, another plugin with `<extensions>`, and a forbidden name that is written in another way. A small project in which a library of the tests changes the JAR, once while the tests run and once while they are compiled | SEC-005a, SEC-005b, SEC-019a |
 | Signatures | Files that were signed with a throwaway key, before this key was revoked. The tagged commit, and the commit with which the run has started, still contain the older `KEYS`. Also a key that has expired, one that was extended, an unknown one, and a file with two signatures. The failed jobs of a run are also repeated after the revocation | SEC-012a |
 | Maven Central | The real plugins and a local server. It loses answers, repeats an upload, lists an upload late, refuses, and hides a published version for a while. Its list has more than one page. It also contains an upload of this version under a name that somebody has chosen by hand, which is gone at the end, and uploads of other artifacts, one of them with the same version number, which are still there. A published `1.0.0-rc.1` and an upload of another artifact with the version 1.0.0 that is being published do not stop the release of 1.0.0. In one case, the tag moves to another commit with the same POM before the version is completed. In two more, the name of the published upload contains no commit, or the upload is no longer in the list. The job stops in all three. In another one, a run with `github-packages` and without the token follows an unknown result. In a third one, the tag moves before `record` | FC-07, FC-08, FC-09, FC-21, SEC-008c |
-| GitHub Packages | A local server that stores each file once, and stops after some files. The failed jobs of a run are also repeated after another run has used the number | FC-45, FC-46, FC-47, FC-48, FC-49 |
+| GitHub Packages | A local server that stores each file once, and stops after some files. The failed jobs of a run are also repeated after another run has used the number. In one run, a stored file has other content: the job stores nothing, stops and names this file | FC-45, FC-46, FC-47, FC-48, FC-49; FR-043 |
 
 Some things only a real platform can show. A maintainer checks them by hand after the first setup,
 after a move of the repository and after a change of the settings. The checks for FC-06, for SEC-008
@@ -574,8 +585,10 @@ reach it:
 | Start a changed `release.yml` on a branch: it cannot reach the environment, and nobody can authorize it | FC-06 |
 | Start it on a tag: the same, also again after a refusal, and after a publication whose result never came back | FC-27 |
 | Create a GitHub Release for a tag that is no version, delete it, and try to use the tag again: GitHub refuses it | FC-49 |
-| A pull request from a fork reads no secret, gets no identity token and changes nothing. A file that it leaves in a cache does not reach the next build of `main` | 002, SC-004 |
-| A pull request with a failed check or without an approval cannot be merged. Dependabot opens the pull requests that the Independent Test of Story 3 expects | 002, Stories 1 and 3 |
+| A pull request from a fork reads no secret, gets no identity token and changes nothing. A file that it leaves in a cache does not reach the next build of `main` | 002, Story 2, SC-004 |
+| A pull request with a failed check or without an approval cannot be merged. For each kind of defect in the Independent Test of Story 1, the pull request shows the failed check, and the log of this check names the test or the rule | 002, Story 1, SC-001, SC-005 |
+| Dependabot opens the pull requests that the Independent Test of Story 3 expects | 002, Story 3, scenarios 5 and 6 |
+| In a repository that exists only for this trial, with the same `dependabot.yml` and the same settings, an old version of a library with a known weakness gets its pull request without waiting for the weekly update | 002, Story 3, scenario 4 |
 | Authorize a release that you have started yourself: it is refused | FR-034 |
 | Start a release for a tag that does not exist: `check` fails, every later job is skipped, and nobody is asked for an authorization | FR-035 |
 | The bypass lists of the rule for `main` and of the rule against a change or a deletion of tags are empty, also those of rules that an organization sets. The rule for the creation of tags exempts only maintainers | SEC-008 |

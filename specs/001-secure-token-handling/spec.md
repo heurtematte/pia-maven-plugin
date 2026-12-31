@@ -44,8 +44,8 @@ cannot get a token, and the token is requested only after the local checks.
 4. **Given** a job that may not request a token, **When** the publication runs, **Then** nothing is
    sent, the build fails, and the message says how to allow the request, in the publication job
    only.
-5. **Given** a local build, a dry run or a skipped publication, **When** it runs, **Then** no token
-   is requested or read.
+5. **Given** an ordinary local build, a dry run or a skipped publication, **When** it runs, **Then**
+   no token is requested or read.
 6. **Given** a build that has altered its workspace, its cache or its local Maven repository,
    **When** the publication runs, **Then** it uses nothing from the build except the SBOM.
 
@@ -94,7 +94,7 @@ variable. The token itself never appears in the project's configuration.
 this way. It comes second because it relies on the same separate publication as Story 1.
 
 **Independent Test**: With no support specific to the platform, publish once with the token in a
-file and once with the token in a variable. The test PIA receives it both times.
+file and once with the token in a variable. The mock PIA receives it both times.
 
 **Acceptance Scenarios**:
 
@@ -122,7 +122,7 @@ meant for another service. The plugin notices and sends nothing.
 could otherwise hand another secret to PIA.
 
 **Independent Test**: Publish once with a password-like value and once with a token for another
-audience. The test PIA receives no request.
+audience. The mock PIA receives no request.
 
 **Acceptance Scenarios**:
 
@@ -174,7 +174,8 @@ audience. The test PIA receives no request.
   token, it MUST show the configured PIA address and audience, and MUST warn when the audience names
   another host than the address.
 - **FR-004**: The plugin MUST obtain a token only when every local check has passed and a call to
-  PIA is about to be made. Local builds, dry runs and skipped publications MUST NOT obtain one.
+  PIA is about to be made. Ordinary local builds, such as `mvn verify` or `mvn install`, dry runs
+  and skipped publications MUST NOT obtain one.
 - **FR-005**: The plugin MUST obtain the token again for each call to PIA, so that a token it
   requests is never used twice.
 - **FR-006**: The configuration MUST hold only the name of the file or variable, never the token. If
@@ -265,12 +266,12 @@ audience. The test PIA receives no request.
   and files of the build.
 - **SC-002**: 100% of the values that are not a token for the configured audience are stopped before
   PIA receives a request.
-- **SC-003**: Local builds, dry runs, skipped publications and publications stopped by a local check
-  obtain 0 tokens.
-- **SC-004**: In every documented example, 0 goals of other plugins and 0 tests run where the token
-  can be obtained. Besides Maven, this plugin and the pinned CI steps of the example, only the
-  extensions and libraries covered by AR-001 run there. On Jenkins, other jobs can also get a token
-  (AR-002).
+- **SC-003**: Ordinary local builds, dry runs, skipped publications and publications stopped by a
+  local check obtain 0 tokens.
+- **SC-004**: In every documented example of a dedicated publication job (FR-018), 0 goals of other
+  plugins and 0 tests run where the token can be obtained. Besides Maven, this plugin and the pinned
+  CI steps of the example, only the extensions and libraries covered by AR-001 run there. On
+  Jenkins, other jobs can also get a token (AR-002).
 - **SC-005**: A maintainer whose project is already registered in PIA can set up a secure
   publication from an example in under 30 minutes, without creating or storing a password or API
   key.
@@ -283,9 +284,9 @@ audience. The test PIA receives no request.
 
 - Separating the publication from the build is recommended, not enforced. A project may publish at
   the end of its main build and accept the extra exposure.
-- The constitution (Principle I, version 1.1.0) allows the plugin to read a token file that the CI
-  platform or its configuration provides. A file is preferred to a variable, because every program
-  that the job starts inherits its variables.
+- The constitution (Principle I) allows the plugin to read a token file that the CI platform or its
+  configuration provides. A file is preferred to a variable, because every program that the job
+  starts inherits its variables.
 - The plugin cannot protect a token from other code in the same job, or from someone who can read
   the memory of the build. Such code includes Maven extensions that the project declares, inherits
   from a parent POM or lists in `.mvn/extensions.xml`, and libraries that the project or a parent

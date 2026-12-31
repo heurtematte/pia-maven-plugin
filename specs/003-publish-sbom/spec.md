@@ -16,8 +16,7 @@ the service that analyzes it. It is the main feature of the plugin.
 
 Two other specifications complete it: [001](../001-secure-token-handling/spec.md) protects the
 identity token that a CI job presents to PIA, and [002](../002-ci-pipeline-dependabot/spec.md)
-defines the checks that every change to the plugin has to pass. Their requirements apply here and
-are not repeated.
+defines the checks that every change to the plugin has to pass. Their requirements apply here.
 
 ### User Story 1 - Publish an existing SBOM from CI (Priority: P1)
 
@@ -29,7 +28,7 @@ script and change nothing in the way the SBOM is produced.
 use.
 
 **Independent Test**: In a single-module project, produce an SBOM in one job and publish it in
-another one by calling the goal directly. The test PIA receives the exact content of the file, once,
+another one by calling the goal directly. The mock PIA receives the exact content of the file, once,
 with the expected product name, product version and latest flag.
 
 **Acceptance Scenarios**:
@@ -72,7 +71,7 @@ platform that the plugin does not know. PIA alone decides whether the project ma
 else publish in the project's name.
 
 **Independent Test**: Publish with the documented setup for GitHub Actions, GitLab CI, Jenkins and
-an unknown platform, then with unsuitable tokens and with identities that the test PIA refuses. Only
+an unknown platform, then with unsuitable tokens and with identities that the mock PIA refuses. Only
 the first four publications are accepted, and no token appears in the output.
 
 **Acceptance Scenarios**:
@@ -107,7 +106,7 @@ missing one.
 
 **Independent Test**: Run ordinary local builds in a project that inherits the plugin, first without
 enabling the publication and then with it. Then run a complete build with the skip option, and a
-complete build of a SNAPSHOT version with the option that leaves such versions out. The test PIA
+complete build of a SNAPSHOT version with the option that leaves such versions out. The mock PIA
 receives no connection.
 
 **Acceptance Scenarios**:
@@ -149,9 +148,9 @@ all, whether PIA may have stored the SBOM anyway. They can then decide whether t
 **Why this priority**: PIA reports some errors after the SBOM has been stored, and publishing again
 may duplicate it. A wrong message would lead to duplicates or to missing SBOMs.
 
-**Independent Test**: Make the test PIA give each answer of the table in FR-025, answer too late,
+**Independent Test**: Make the mock PIA give each answer of the table in FR-025, answer too late,
 drop the connection and be unreachable. Each time, the plugin reports the category and the outcome
-of the table, and the test PIA receives the SBOM at most once.
+of the table, and the mock PIA receives the SBOM at most once.
 
 **Acceptance Scenarios**:
 
@@ -191,7 +190,7 @@ single-module project can publish without it.
 
 **Independent Test**: In a project with several modules that uses the CycloneDX Maven plugin, select
 SBOMs by path, by pattern and in the POM of a module. Build the project normally, in parallel, with
-a failing module and with an SBOM that PIA refuses. The test PIA never receives an SBOM that was not
+a failing module and with an SBOM that PIA refuses. The mock PIA never receives an SBOM that was not
 selected, and never the same one twice in a build.
 
 **Acceptance Scenarios**:
@@ -486,7 +485,7 @@ The numbers in parentheses are the principles of the
   Maven alone would then ignore the command line. (II)
 - **FR-005**: If the goal runs for a project but publishes nothing for it, the plugin MUST say so in
   one line and give the reason: the publication is skipped or not enabled, it leaves out SNAPSHOT
-  versions, or the module selects no SBOM itself. (II, IV)
+  versions, or the project selects no SBOM itself. (II, IV)
 
 **Configuring the publication**
 
@@ -635,9 +634,9 @@ The numbers in parentheses are the principles of the
   the address that PIA gives for following the processing, and MUST NOT contact it. (I, III)
 - **FR-027**: If an answer can have several causes, the message MUST list them all and MUST NOT
   present one as certain. For a 401, they are: an invalid or expired token; an audience that the
-  installation does not expect; a platform, instance, project or event that it does not accept; a
-  token service that PIA cannot reach; a product that is not registered under exactly this name; and
-  a refusal by the service behind PIA. (III)
+  installation does not expect; a platform, instance, repository, project or event that it does not
+  accept; a token service that PIA cannot reach; a product that is not registered under exactly this
+  name; and a refusal by the service behind PIA. (III)
 - **FR-028**: Every failure MUST fail the build. The message MUST give the failing step, the SBOM,
   the category, the outcome and what to do next. It MUST give the request ID of PIA's answer, or say
   that an answer without one may come from another server, such as a proxy. If the outcome is
@@ -703,10 +702,11 @@ The numbers in parentheses are the principles of the
     could run code that can read the token;
   - the difference between the platforms that the plugin supports and those that a PIA installation
     accepts;
-  - who registers the project and its products in PIA before the first publication, that a project
-    can publish only these products, under exactly the same name, and that each name has to be
-    unique among all the repositories of a project in PIA, because PIA does not refuse a second use.
-    A dry run shows the names to compare;
+  - who registers the project, the repositories that publish for it (on Jenkins, the instance) and
+    its products in PIA before the first publication, that a project can publish only these
+    products, under exactly the same name, and that each name has to be unique among all the
+    repositories of a project in PIA, because PIA does not refuse a second use. A dry run shows the
+    names to compare;
   - that an accepted SBOM is not processed yet, that PIA does not attest its content, and that
     another file under the same name and version may replace it, so that only the file of the
     release may be published again;
@@ -836,9 +836,9 @@ Specification 001 defines the identity token, the audience and the PIA installat
 
 - **SC-001**: Ordinary local builds, dry runs, skipped publications, SNAPSHOT versions that are left
   out and projects that only inherit the plugin make 0 connections to PIA.
-- **SC-002**: In 100% of the successful test builds, each selected SBOM is uploaded exactly once and
-  0 other SBOMs are uploaded. This includes SBOMs in each of the versions 1.4, 1.5, 1.6 and 1.7 of
-  CycloneDX.
+- **SC-002**: In 100% of the successful test builds that publish, each selected SBOM that is not
+  left out (FR-004) is uploaded exactly once and 0 other SBOMs are uploaded. This includes SBOMs in
+  each of the versions 1.4, 1.5, 1.6 and 1.7 of CycloneDX.
 - **SC-003**: 100% of the situations in the table of FR-025 are reported with the category and the
   outcome that it gives, and 0 failures are reported as a success.
 - **SC-004**: The plugin repeats 0 uploads by itself once it has begun to send an SBOM.
@@ -1005,3 +1005,12 @@ Specification 001 defines the identity token, the audience and the PIA installat
   Until then, it stays in the repository of a personal account, where it is validated. The plan
   therefore keeps the roles `admin` and `maintain`, which both exist in the official repository.
 - Q: Under which name does Maven Central know the namespace? A: Under `org.eclipse.csi`.
+
+### Session 2026-12-31
+
+- Q: May a change be merged into `main` without an approval? A: Only until an administrator has made
+  the settings of the repository, because the rule that asks for an approval needs a second person
+  with write access. The plan records this exception to the constitution and what makes up for it.
+- Q: May Maven hide the address and the audience if somebody runs it with `-q`? A: Yes. This option
+  asks Maven for errors only, and the documented jobs do not use it. The plan records this exception
+  too.
