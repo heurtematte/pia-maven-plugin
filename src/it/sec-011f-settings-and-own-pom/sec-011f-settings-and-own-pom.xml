@@ -1,0 +1,13 @@
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <profiles>
+    <profile>
+      <id>of-the-user</id>
+      <properties>
+        <pia.productName>Name of the User</pia.productName>
+      </properties>
+    </profile>
+  </profiles>
+  <activeProfiles>
+    <activeProfile>of-the-user</activeProfile>
+  </activeProfiles>
+</settings>

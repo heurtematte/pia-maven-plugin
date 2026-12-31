@@ -20,6 +20,7 @@ class YamlTest {
                     branches: [main, "1.x"]
                   pull_request:
                 permissions: {} # nothing
+                cache: [] # nothing either
 
                 jobs:
                   a:
@@ -44,6 +45,7 @@ class YamlTest {
                         "name", "A text with",
                         "on", Map.of("push", Map.of("branches", List.of("main", "1.x")), "pull_request", ""),
                         "permissions", Map.of(),
+                        "cache", List.of(),
                         "jobs",
                                 Map.of(
                                         "a",

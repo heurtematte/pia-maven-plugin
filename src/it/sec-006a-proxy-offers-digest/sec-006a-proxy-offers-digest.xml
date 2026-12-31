@@ -1,0 +1,12 @@
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <proxies>
+    <proxy>
+      <id>mock</id>
+      <protocol>https</protocol>
+      <host>127.0.0.1</host>
+      <port>@mock.proxy.port@</port>
+      <username>somebody</username>
+      <password>Proxy-7f3a91c4</password>
+    </proxy>
+  </proxies>
+</settings>

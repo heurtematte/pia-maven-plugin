@@ -2,6 +2,7 @@ package org.eclipse.csi.pia.project;
 
 import static org.eclipse.csi.pia.project.Yaml.list;
 import static org.eclipse.csi.pia.project.Yaml.map;
+import static org.eclipse.csi.pia.project.Yaml.texts;
 import static org.eclipse.csi.pia.project.Yaml.value;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -220,29 +221,53 @@ class WorkflowRulesTest {
                 "it does not cover Maven and GitHub Actions, each of them once");
         for (Object update : updates) {
             String name = value(update, "package-ecosystem") + ": ";
+            boolean actions = name.startsWith("github-actions");
+            // Dependabot looks for workflows in `.github/workflows` only for the folder `/`.
+            String folders = actions ? "directories" : "directory";
             // Others can hold back updates without a word, such as `allow` or a limit of 0 pull requests.
             require(
                     problems,
-                    Set.of("package-ecosystem", "directory", "schedule", "cooldown", "groups", "ignore")
+                    Set.of("package-ecosystem", folders, "schedule", "cooldown", "groups", "ignore")
                             .containsAll(((Map<?, ?>) update).keySet()),
                     name + "an entry is not known here");
-            require(problems, value(update, "directory").equals("/"), name + "it reads another folder");
+            require(
+                    problems,
+                    actions
+                            ? list(update, folders).equals(List.of("/", "/docs/examples"))
+                            : value(update, folders).equals("/"),
+                    name + "it reads other folders");
             require(problems, map(update, "schedule").equals(Map.of("interval", "weekly")), name + "it is not weekly");
             require(
                     problems,
                     map(update, "cooldown").equals(Map.of("default-days", "7")),
                     name + "a version does not wait for 7 days");
+            List<Object> groups = List.copyOf(map(update, "groups").values());
             require(
                     problems,
-                    List.copyOf(map(update, "groups").values())
-                            .equals(List.of(Map.of(
-                                    "applies-to",
-                                    "version-updates",
-                                    "patterns",
-                                    List.of("*"),
-                                    "update-types",
-                                    List.of("minor", "patch")))),
-                    name + "there is not one group for all minor and patch versions");
+                    !groups.isEmpty()
+                            && groups.get(0)
+                                    .equals(Map.of(
+                                            "applies-to",
+                                            "version-updates",
+                                            "patterns",
+                                            List.of("*"),
+                                            "update-types",
+                                            List.of("minor", "patch"))),
+                    name + "there is no first group for all minor and patch versions");
+            // Without the second group, each folder would get a pull request of its own for the same action.
+            Object major = Map.of(
+                    "applies-to",
+                    "version-updates",
+                    "group-by",
+                    "dependency-name",
+                    "patterns",
+                    List.of("*"),
+                    "update-types",
+                    List.of("major"));
+            require(
+                    problems,
+                    groups.stream().skip(1).toList().equals(actions ? List.of(major) : List.of()),
+                    name + "the major versions do not come alone, one pull request for each name");
             for (Object rule : list(update, "ignore")) {
                 // A name alone or a range of versions also holds back security updates.
                 require(
@@ -279,17 +304,6 @@ class WorkflowRulesTest {
         if (!condition) {
             problems.add(problem);
         }
-    }
-
-    /** All keys and values in a part of a file. */
-    private static Stream<String> texts(Object part) {
-        if (part instanceof Map<?, ?> map) {
-            return map.entrySet().stream()
-                    .flatMap(entry -> Stream.concat(Stream.of(entry.getKey().toString()), texts(entry.getValue())));
-        }
-        return part instanceof List<?> list
-                ? list.stream().flatMap(WorkflowRulesTest::texts)
-                : Stream.of(String.valueOf(part));
     }
 
     /** The rest of this class shows that the rules find each mistake. */
@@ -402,7 +416,7 @@ class WorkflowRulesTest {
                   - dependency-name: "org.example:broken"
                     versions: ["2.1.0", "2.2.0-beta.1"]
               - package-ecosystem: github-actions
-                directory: /
+                directories: [/, /docs/examples]
                 schedule:
                   interval: weekly
                 cooldown:
@@ -412,6 +426,11 @@ class WorkflowRulesTest {
                     applies-to: version-updates
                     patterns: ["*"]
                     update-types: [minor, patch]
+                  actions-major:
+                    applies-to: version-updates
+                    group-by: dependency-name
+                    patterns: ["*"]
+                    update-types: [major]
             """;
 
     @Test
@@ -559,11 +578,16 @@ class WorkflowRulesTest {
             interval: weekly               | interval: monthly             | maven: it is not weekly
             default-days: 7                | default-days: 3               | maven: a version does not wait for 7 days
             default-days: 7                | 'default-days: 7\n      semver-major-days: 30' | maven: a version does not wait for 7 days
-            '    directory: /'             | '    directory: /src'         | maven: it reads another folder
+            '    directory: /'             | '    directory: /src'         | maven: it reads other folders
             '    directory: /'             | '    directory: /\n    open-pull-requests-limit: 0' | maven: an entry is not known here
-            applies-to: version-updates    | applies-to: security-updates  | maven: there is not one group for all minor and patch versions
-            patterns: ["*"]                | patterns: ["org.*"]           | maven: there is not one group for all minor and patch versions
-            update-types: [minor, patch]   | update-types: [major, minor, patch] | maven: there is not one group for all minor and patch versions
+            applies-to: version-updates    | applies-to: security-updates  | maven: there is no first group for all minor and patch versions
+            patterns: ["*"]                | patterns: ["org.*"]           | maven: there is no first group for all minor and patch versions
+            update-types: [minor, patch]   | update-types: [major, minor, patch] | maven: there is no first group for all minor and patch versions
+            'directories: [/, /docs/examples]' | 'directories: [/]'      | github-actions: it reads other folders
+            'directories: [/, /docs/examples]' | 'directory: /'          | github-actions: an entry is not known here;github-actions: it reads other folders
+            '        group-by: dependency-name\n' | ''                    | github-actions: the major versions do not come alone, one pull request for each name
+            update-types: [major]          | update-types: [major, minor] | github-actions: the major versions do not come alone, one pull request for each name
+            '    ignore:\n'                | '      maven-major:\n        update-types: [major]\n    ignore:\n' | maven: the major versions do not come alone, one pull request for each name
             '          - version-update:semver-minor\n' | ''             | it proposes to raise the oldest supported version of Maven
             versions: ["2.1.0", "2.2.0-beta.1"] | versions: ["2.x"]        | maven: the rule for org.example:broken also ignores security updates
             versions: ["2.1.0", "2.2.0-beta.1"] | 'versions:\\n          - "[2,)"' | maven: the rule for org.example:broken also ignores security updates
@@ -576,7 +600,7 @@ class WorkflowRulesTest {
     }
 
     /** Replaces the first place in which the right text stands. */
-    private static String harm(String text, String right, String wrong) {
+    static String harm(String text, String right, String wrong) {
         String unescaped = right.replace("\\n", "\n");
         assertTrue(text.contains(unescaped), right);
         int start = text.indexOf(unescaped);

@@ -1,10 +1,20 @@
 package org.eclipse.csi.pia.maven;
 
+import java.util.List;
+import java.util.Map;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoExecution;
+import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
+import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.configuration.PlexusConfiguration;
+import org.eclipse.csi.pia.publish.Console;
+import org.eclipse.csi.pia.publish.ProjectSettings;
+import org.eclipse.csi.pia.text.Unexpected;
 
 /**
  * Publishes existing CycloneDX SBOMs to a PIA installation. The CI job authenticates with its identity token.
@@ -12,8 +22,10 @@ import org.codehaus.plexus.configuration.PlexusConfiguration;
  * <p>The goal sends nothing while it runs. The upload comes after all goals of the Maven run, and only if every
  * project has succeeded.
  */
-@Mojo(name = "publish-sbom", defaultPhase = LifecyclePhase.DEPLOY, threadSafe = true)
+@Mojo(name = PublishSbomMojo.GOAL, defaultPhase = LifecyclePhase.DEPLOY, threadSafe = true)
 public class PublishSbomMojo extends AbstractMojo {
+    static final String GOAL = "publish-sbom";
+
     // The on/off options and the time limits are texts, and the list of SBOMs is raw configuration, because Maven
     // converts a wrong value without a word, or fails before the goal can look at skip (research.md, R5).
 
@@ -112,8 +124,72 @@ public class PublishSbomMojo extends AbstractMojo {
     @Parameter(property = "pia.allowHttpOnLoopback", defaultValue = "false")
     private String allowHttpOnLoopback;
 
+    @Parameter(defaultValue = "${project}", readonly = true, required = true)
+    private MavenProject project;
+
+    @Parameter(defaultValue = "${session}", readonly = true, required = true)
+    private MavenSession session;
+
+    @Parameter(defaultValue = "${mojoExecution}", readonly = true, required = true)
+    private MojoExecution execution;
+
+    /** Every error ends as a failure without a cause, because Maven would print the text of the error. */
     @Override
-    public void execute() {
-        getLog().info("This version of the plugin does not publish anything yet.");
+    public void execute() throws MojoFailureException {
+        try {
+            register();
+        } catch (Throwable e) {
+            throw new MojoFailureException(String.join(
+                    "\n",
+                    Unexpected.message("read the configuration", List.of("No SBOM of this build is published."), e)));
+        }
+    }
+
+    private void register() {
+        ProjectSettings settings = new Options(project, session, execution, System.getenv()).settings();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> context = getPluginContext();
+        EndOfBuild.register(context, session, execution, settings.mayTakePart(), console(getLog()));
+        getLog().info(line(settings));
+    }
+
+    /** The one line for each execution (FR-005). */
+    private static String line(ProjectSettings settings) {
+        if (settings.skip().isOn()) {
+            return "The publication of SBOMs is skipped: the option skip is on ("
+                    + settings.skip().place() + ").";
+        }
+        if (settings.directCall() && !settings.named()) {
+            return "This project selects no SBOM itself, because none of its POMs configures the plugin.";
+        }
+        if (!settings.mayPublish()) {
+            return "The publication of SBOMs is not enabled for this project. To publish in a build, set"
+                    + " <enabled>true</enabled> in the configuration of the plugin.";
+        }
+        if (!settings.selectsSomething()) {
+            return "This project selects no SBOM itself.";
+        }
+        return settings.dryRun().mayBeOn()
+                ? "At the end of the build, the SBOMs of this project are only checked and shown (dry run)."
+                : "At the end of the build, the SBOMs of this project are published if every project has succeeded.";
+    }
+
+    private static Console console(Log log) {
+        return new Console() {
+            @Override
+            public void info(String line) {
+                log.info(line);
+            }
+
+            @Override
+            public void warn(String line) {
+                log.warn(line);
+            }
+
+            @Override
+            public void debug(String line) {
+                log.debug(line);
+            }
+        };
     }
 }

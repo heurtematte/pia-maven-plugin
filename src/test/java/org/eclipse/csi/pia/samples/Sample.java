@@ -47,6 +47,7 @@ public abstract class Sample {
     private MockPia mock;
     private MockPia.Part part;
     private MockProxy.Host proxy;
+    private String token;
     private String credential;
     private String output;
     private String messages;
@@ -71,9 +72,14 @@ public abstract class Sample {
     /** Says what this build has to show in its output and what the mock has to receive. */
     protected abstract void check(int build) throws IOException;
 
+    /** The first part of the path in the address of PIA. The empty text stands for an address without a path. */
+    protected String path(int build) {
+        return folder.getFileName().toString();
+    }
+
     /** Called by the hook {@code prebuild.N.groovy} with the variables of the Invoker Plugin. */
     public final boolean before(int build, Map<String, Object> variables) throws IOException {
-        open(variables);
+        open(build, variables);
         part.reset();
         proxy.reset();
         Path log = folder.resolve("build.log");
@@ -85,7 +91,7 @@ public abstract class Sample {
 
     /** Called by the hook {@code verify.N.groovy}. */
     public final boolean after(int build, Map<String, Object> variables) throws IOException {
-        open(variables);
+        open(build, variables);
         byte[] log = Files.readAllBytes(folder.resolve("build.log"));
         output = new String(log, memory.length, log.length - memory.length, StandardCharsets.UTF_8);
         messages = withoutDetails(output);
@@ -102,7 +108,7 @@ public abstract class Sample {
         return true;
     }
 
-    private void open(Map<String, Object> variables) throws IOException {
+    private void open(int build, Map<String, Object> variables) throws IOException {
         folder = ((File) variables.get("basedir")).toPath();
         target = Path.of(variables.get("target").toString());
         credential = variables.get("credential").toString();
@@ -110,14 +116,15 @@ public abstract class Sample {
         Map<String, Object> context = (Map<String, Object>) variables.get("context");
         userProperties = (Properties) context.get("userProperties");
         memory = (Memory) context.computeIfAbsent(Sample.class.getName(), key -> new Memory());
-        memory.secrets.add(variables.get("token").toString());
+        token = variables.get("token").toString();
+        memory.secrets.add(token);
         memory.secrets.add(credential);
         int[] ports = Arrays.stream(variables.get("ports").toString().split(","))
                 .mapToInt(Integer::parseInt)
                 .toArray();
         String name = folder.getFileName().toString();
         mock = MockPia.shared(new MockPia.Ports(ports[0], ports[1], ports[2], ports[3]), target.resolve("mock-tls"));
-        part = mock.part(name);
+        part = mock.part(path(build));
         proxy = mock.proxy().host(name);
     }
 
@@ -126,6 +133,31 @@ public abstract class Sample {
     /** The folder of the sample. */
     protected final Path folder() {
         return folder;
+    }
+
+    /** The build folder of the plugin. */
+    protected final Path target() {
+        return target;
+    }
+
+    /** The address of the mock for this sample. */
+    protected final String address() {
+        return mock.address(path(1));
+    }
+
+    /** An address to which nobody may connect, for a redirect. */
+    protected final String forbiddenAddress() {
+        return "http://127.0.0.1:" + mock.forbidden().port() + "/elsewhere";
+    }
+
+    /** The token that each build has in the variable {@code PIA_ID_TOKEN}. */
+    protected final String token() {
+        return token;
+    }
+
+    /** The credential for a request for a token. */
+    protected final String credential() {
+        return credential;
     }
 
     /** The mock, for the answers that it shall give instead of its own ones. */
@@ -146,7 +178,15 @@ public abstract class Sample {
     protected final void write(String file, String content) throws IOException {
         Path path = folder.resolve(file);
         Files.createDirectories(path.getParent());
+        // Maven 3.10 installs a file as a hard link. Writing into it would also change the installed one.
+        Files.deleteIfExists(path);
         Files.writeString(path, content);
+    }
+
+    /** Copies a file of the documentation into the sample. Only the address of PIA becomes that of the mock. */
+    protected final void example(String example, String file) throws IOException {
+        String content = Files.readString(target.resolveSibling("docs/examples").resolve(example));
+        write(file, content.replace("https://pia.example.org", mock.address(path(1))));
     }
 
     /** Writes an SBOM that states this product. The value {@code null} leaves out the name or the version. */
@@ -155,10 +195,16 @@ public abstract class Sample {
     }
 
     protected final void sbom(String file, String name, String version, String specVersion) throws IOException {
-        write(file, """
+        write(file, sbomText(name, version, specVersion));
+    }
+
+    /** The smallest SBOM that is valid, unless a value is left out. */
+    public static String sbomText(String name, String version, String specVersion) {
+        return """
                 {
                   "bomFormat": "CycloneDX",
                   "specVersion": "%s",
+                  "version": 1,
                   "metadata": {
                     "component": { "type": "application"%s%s }
                   }
@@ -166,7 +212,7 @@ public abstract class Sample {
                 """.formatted(
                         specVersion,
                         name == null ? "" : ", \"name\": \"" + name + "\"",
-                        version == null ? "" : ", \"version\": \"" + version + "\""));
+                        version == null ? "" : ", \"version\": \"" + version + "\"");
     }
 
     /** Writes a file with a secret, which no build may change. The search leaves out only this file. */
@@ -196,6 +242,12 @@ public abstract class Sample {
     /** The output without the lines of the level DEBUG and without the traces of exceptions. */
     protected final String messages() {
         return messages;
+    }
+
+    /** Adds what another program has printed, so that all checks of the output also cover it. */
+    protected final void addOutput(String text) {
+        output += text;
+        messages += withoutDetails(text);
     }
 
     protected final void problem(String text) {
@@ -230,6 +282,12 @@ public abstract class Sample {
             expect(found >= 0, "this text is missing or stands at another place in the messages: " + text);
             from = found < 0 ? from : found + text.length();
         }
+    }
+
+    /** The number of mistakes in the one message about them. */
+    protected final void problems(int number) {
+        says("No SBOM was sent. The plugin found " + number + (number == 1 ? " problem" : " problems")
+                + " before it obtained a token:");
     }
 
     protected final void matches(String expression) {
@@ -286,7 +344,7 @@ public abstract class Sample {
         proxyRequests = List.of(targets);
     }
 
-    private void expect(boolean condition, String problem) {
+    protected final void expect(boolean condition, String problem) {
         checks++;
         if (!condition) {
             problems.add(problem);

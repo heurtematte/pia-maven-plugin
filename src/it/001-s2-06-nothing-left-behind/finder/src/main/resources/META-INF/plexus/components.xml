@@ -1,0 +1,9 @@
+<component-set>
+  <components>
+    <component>
+      <role>org.apache.maven.AbstractMavenLifecycleParticipant</role>
+      <role-hint>token-finder</role-hint>
+      <implementation>org.example.TokenFinder</implementation>
+    </component>
+  </components>
+</component-set>

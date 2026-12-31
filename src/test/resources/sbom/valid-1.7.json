@@ -1,0 +1,59 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-31T00:00:00Z",
+    "component": {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.example/my-product@1.1.0?type=jar",
+      "group": "org.example",
+      "name": "my-product",
+      "version": "1.1.0",
+      "purl": "pkg:maven/org.example/my-product@1.1.0?type=jar"
+    },
+    "lifecycles": [
+      {
+        "phase": "build"
+      }
+    ],
+    "distributionConstraints": {
+      "tlp": "CLEAR"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.example/engine@2.0.3?type=jar",
+      "group": "org.example",
+      "name": "engine",
+      "version": "2.0.3",
+      "description": "Un moteur très simple",
+      "licenses": [
+        {
+          "license": {
+            "id": "EPL-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:maven/org.example/engine@2.0.3?type=jar",
+      "manufacturer": {
+        "name": "The makers of the engine"
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:maven/org.example/my-product@1.1.0?type=jar",
+      "dependsOn": [
+        "pkg:maven/org.example/engine@2.0.3?type=jar"
+      ]
+    },
+    {
+      "ref": "pkg:maven/org.example/engine@2.0.3?type=jar",
+      "dependsOn": []
+    }
+  ]
+}

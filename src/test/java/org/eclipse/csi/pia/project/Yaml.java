@@ -57,6 +57,15 @@ final class Yaml {
         return value(map, key) instanceof List<?> entries ? entries : List.of();
     }
 
+    /** All keys and values in a part of a file. */
+    static Stream<String> texts(Object part) {
+        if (part instanceof Map<?, ?> map) {
+            return map.entrySet().stream()
+                    .flatMap(entry -> Stream.concat(Stream.of(entry.getKey().toString()), texts(entry.getValue())));
+        }
+        return part instanceof List<?> list ? list.stream().flatMap(Yaml::texts) : Stream.of(String.valueOf(part));
+    }
+
     private Map<String, Object> readMap(int indent) {
         Map<String, Object> map = new LinkedHashMap<>();
         while (isAt(indent)) {
@@ -109,6 +118,9 @@ final class Yaml {
     private Object inline(String text) {
         if (text.equals("{}")) {
             return Map.of();
+        }
+        if (text.equals("[]")) {
+            return List.of();
         }
         if (text.matches("\\[.+]")) {
             return Stream.of(text.substring(1, text.length() - 1).split(", *"))

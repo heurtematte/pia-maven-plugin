@@ -1,0 +1,26 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.example</groupId>
+  <artifactId>company-of-sec-022a</artifactId>
+  <version>1</version>
+  <packaging>pom</packaging>
+  <properties>
+    <pia.skpi>true</pia.skpi>
+  </properties>
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.eclipse.csi</groupId>
+          <artifactId>pia-maven-plugin</artifactId>
+          <version>@project.version@</version>
+          <configuration>
+            <endpoint>http://127.0.0.1:@mock.port@/sec-022a-unknown-property</endpoint>
+            <audience>pia.example.org</audience>
+            <allowHttpOnLoopback>true</allowHttpOnLoopback>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>
