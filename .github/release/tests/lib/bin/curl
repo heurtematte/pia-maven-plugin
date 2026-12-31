@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The curl of the tests. The scripts name the real addresses. This one asks the server of the case
+# instead, and refuses every other address.
+arguments=()
+for argument in "$@"; do
+  case $argument in
+    https://central.sonatype.com/* | https://repo1.maven.org/* | https://repo.maven.apache.org/* | https://maven.pkg.github.com/*)
+      argument="http://$TEST_SERVER/${argument#https://}"
+      ;;
+    http*://*)
+      echo "The tests do not know the address $argument." >&2
+      exit 97
+      ;;
+  esac
+  arguments+=("$argument")
+done
+exec "$TEST_CURL" "${arguments[@]}"

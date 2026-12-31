@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The time of the case.
+exec "$TEST_DATE" --date="$(cat "$TEST_FOLDER/clock") seconds" "$@"

@@ -100,21 +100,45 @@ jobs:
         with:
           persist-credentials: false
 
+      # The same pair as in release.yml, because the tests of the release run its steps.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Maven
+        env:
+          MAVEN_VERSION: 3.9.16
+          MAVEN_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+        run: bash .github/release/install-maven.sh
+
       # By default, this action lets the check pass although it has found something, or could not
       # read a file. The two last inputs change that.
       - name: Check the workflows and dependabot.yml with zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
+          # The repository itself, and the examples for GitHub Actions
+          inputs: . docs/examples/github-actions.yml docs/examples/end-to-end.yml docs/examples/staged-release.yml
           version: 1.33.1
           persona: auditor
           annotations: true
           advanced-security: false
           strict-collection: true
 
-      # The runner brings Java and Maven.
       - name: Check them with the rules of the project
         if: ${{ !cancelled() }}
-        run: mvn --batch-mode --show-version test -Dtest=WorkflowRulesTest
+        run: mvn --batch-mode --show-version test -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest
+
+      - name: Check that the POM decides nothing about a release
+        if: ${{ !cancelled() }}
+        run: python3 -I .github/release/check-pom.py pom.xml
+
+      # With local servers in place of GitHub, Maven Central and GitHub Packages, and with a throwaway
+      # key. The first case also downloads the plugins of the release from Maven Central.
+      - name: Test the release
+        if: ${{ !cancelled() }}
+        run: bash .github/release/tests/run.sh
 
   # The only check that the rule for the main branch requires. Its name stays the same when a
   # version of Java or Maven changes. GitHub counts a skipped check as passed, so this one always

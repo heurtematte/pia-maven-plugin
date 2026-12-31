@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Nobody waits in the tests: the clock of the case goes on instead.
+echo $(($(cat "$TEST_FOLDER/clock") + ${1%.*})) >"$TEST_FOLDER/clock"

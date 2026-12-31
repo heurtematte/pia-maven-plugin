@@ -27,7 +27,8 @@ updates:
           - version-update:semver-patch
 
   - package-ecosystem: github-actions
-    directory: /
+    # The second folder contains the examples that projects copy.
+    directories: [/, /docs/examples]
     schedule:
       interval: weekly
     cooldown:
@@ -37,3 +38,9 @@ updates:
         applies-to: version-updates
         patterns: ["*"]
         update-types: [minor, patch]
+      # One pull request for each action, for both folders together.
+      actions-major:
+        applies-to: version-updates
+        group-by: dependency-name
+        patterns: ["*"]
+        update-types: [major]
