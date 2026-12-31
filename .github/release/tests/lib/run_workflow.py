@@ -431,6 +431,8 @@ class Job:
             "GIT_CONFIG_NOSYSTEM": "1",
             # `gh` talks to the server of the case. It refuses every connection to a real host.
             "GH_HOST": "github.localhost",
+            # Newer versions of `gh` send data about their use to a real host.
+            "GH_TELEMETRY": "false",
             "HTTP_PROXY": f"http://{os.environ['TEST_SERVER']}",
             "HTTPS_PROXY": f"http://{os.environ['TEST_SERVER']}",
             "MAVEN_OPTS": f"-Duser.home={run.folder}/home -XX:TieredStopAtLevel=1 -XX:+UseSerialGC",
