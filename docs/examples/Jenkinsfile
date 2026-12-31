@@ -1,0 +1,58 @@
+// Builds the project, and publishes its SBOMs to PIA in a stage of its own.
+//
+// Copy this file and .mvn/publish-settings.xml into the project. The page docs/jenkins.md explains
+// both, and what an administrator has to set on Jenkins.
+pipeline {
+  agent none
+  options {
+    // The runs of one branch follow each other.
+    disableConcurrentBuilds()
+  }
+  stages {
+    stage('Build') {
+      agent { label 'build' }
+      steps {
+        sh 'mvn --batch-mode verify'
+        stash name: 'sboms', includes: '**/target/bom.json'
+      }
+    }
+    stage('Publish the SBOMs') {
+      when {
+        beforeAgent true
+        anyOf { branch 'main'; branch 'release/*'; buildingTag() }
+      }
+      // An agent on which no build has run.
+      agent { label 'publish' }
+      options {
+        skipDefaultCheckout()
+        timeout(time: 10, unit: 'MINUTES')
+      }
+      steps {
+        // Nothing of an older run remains, also no local Maven repository.
+        deleteDir()
+        dir('checkout') {
+          checkout scm
+        }
+        // The files of the build stage stay outside of the checkout.
+        dir('files') {
+          unstash 'sboms'
+          // Take over only the SBOMs.
+          sh '''
+            find . -type f -path '*/target/bom.json' -exec cp --parents -t ../checkout {} +
+          '''
+        }
+        // Publish them.
+        dir('checkout') {
+          withCredentials([string(credentialsId: 'pia-id-token', variable: 'PIA_ID_TOKEN')]) {
+            sh '''
+              mvn --batch-mode \
+                --settings .mvn/publish-settings.xml --global-settings .mvn/publish-settings.xml \
+                "-Dmaven.repo.local=$WORKSPACE/repository" \
+                org.eclipse.csi:pia-maven-plugin:1.0.0:publish-sbom
+            '''
+          }
+        }
+      }
+    }
+  }
+}

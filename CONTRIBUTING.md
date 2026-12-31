@@ -8,6 +8,7 @@
 | Maven, from 3.9.0 on | Everything |
 | `curl`, and a simple shell such as dash or the one of BusyBox | The tests of the documented CI jobs |
 | Access to Maven Central or to a mirror of it | The first build |
+| Linux with Bash, Python 3, Git, GnuPG, `gh`, `jq`, `zip` and `unzip` | Only the tests of the release |
 
 You need no secret, no access to GitHub and no PIA installation.
 
@@ -18,7 +19,7 @@ mvn verify
 ```
 
 This one command runs everything that a pull request has to pass, except a check of the workflow
-files that needs GitHub:
+files that needs GitHub, and the [tests of the release](#test-the-release):
 
 - the unit tests;
 - the sample builds in `src/it/`, which run a real Maven with the plugin that was just built,
@@ -46,18 +47,31 @@ The log of a failed build names the test or the rule. These files say more:
 | `target/invoker-reports/` | The reports of the sample builds |
 | `target/it/<sample>/build.log` | The complete log of a sample build |
 
-To run only some of the sample builds, name their folders:
+To run only some of the sample builds, name their folders. Always add `setup-*`, because these two
+folders prepare files that other samples need:
 
 ```sh
-mvn verify -DskipTests -Dinvoker.test='edge-*'
+mvn verify -DskipTests -Dinvoker.test='setup-*,edge-*'
 ```
+
+### Test the release
+
+The scripts in `.github/release/` publish a version. If you change one of them, `release.yml` or the
+part of `pom.xml` that belongs to the release, run their tests too:
+
+```sh
+bash .github/release/tests/run.sh
+```
+
+They run the steps of the workflow with a throwaway key against a server on your computer. They
+publish nothing, and use neither your keys nor your login at GitHub.
 
 ## The checks of a pull request
 
 | Check | What it does |
 | --- | --- |
 | `Java …, Maven …` | `mvn verify` with this pair of versions |
-| `Workflow files` | Checks the workflows and the settings of Dependabot |
+| `Workflow files` | Checks the workflows, the settings of Dependabot and the release |
 | `All checks passed` | Succeeds only if every other check has succeeded |
 
 GitHub keeps the reports and the logs of the sample builds for 30 days. You find them on the page of

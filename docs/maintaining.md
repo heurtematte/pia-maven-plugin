@@ -12,9 +12,8 @@ reports of weaknesses, and which settings the repository on GitHub needs.
 - Check that the change follows the [constitution](../.specify/memory/constitution.md).
 - If it relies on the behavior of PIA, compare it with the current code of PIA, not only with the
   [contract](../specs/003-publish-sbom/contracts/pia-sbom-upload.md).
-- Check that it corrects every diagram in `docs/architecture.md` that it makes wrong, as soon as
-  this page exists, and that it adds an entry to [CHANGELOG.md](../CHANGELOG.md) if users notice the
-  change.
+- Check that it corrects every diagram in [architecture.md](architecture.md) that it makes wrong,
+  and that it adds an entry to [CHANGELOG.md](../CHANGELOG.md) if users notice the change.
 - Check whether it needs a [security review](#security-review-of-a-change).
 - Check whether it makes one of the [accepted risks](#accepted-risks) larger.
 

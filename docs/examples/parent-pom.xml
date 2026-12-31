@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A parent POM that offers the publication to all projects that use it. The page docs/parent-pom.md explains it. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>org.example</groupId>
+  <artifactId>my-parent</artifactId>
+  <version>7</version>
+  <packaging>pom</packaging>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <!-- For a build and for a job of its own. This alone publishes nothing in a build. -->
+        <plugin>
+          <groupId>org.eclipse.csi</groupId>
+          <artifactId>pia-maven-plugin</artifactId>
+          <version>1.0.0</version>
+          <configuration>
+            <endpoint>https://pia.example.org</endpoint>
+            <audience>pia.example.org</audience>
+            <sboms>
+              <sbom>
+                <!-- The SBOM of the project and those of all its modules. -->
+                <file>**/target/bom.json</file>
+              </sbom>
+            </sboms>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+
+  <profiles>
+    <!-- Creates target/bom.json in each module, if the build has the option -Prelease. -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.cyclonedx</groupId>
+            <artifactId>cyclonedx-maven-plugin</artifactId>
+            <version>2.9.3</version>
+            <executions>
+              <execution>
+                <phase>package</phase>
+                <goals>
+                  <goal>makeBom</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
+    <!-- Publishes from the build itself, but only if the environment variable PUBLISH_SBOM is "true". Every other build
+         does not even load the plugin. -->
+    <profile>
+      <id>publish-sbom</id>
+      <activation>
+        <property>
+          <name>env.PUBLISH_SBOM</name>
+          <value>true</value>
+        </property>
+      </activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.eclipse.csi</groupId>
+            <artifactId>pia-maven-plugin</artifactId>
+            <configuration>
+              <enabled>true</enabled>
+            </configuration>
+            <executions>
+              <execution>
+                <goals>
+                  <goal>publish-sbom</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

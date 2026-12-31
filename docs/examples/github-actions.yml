@@ -1,0 +1,90 @@
+# Builds the project, and publishes its SBOMs to PIA in a job of its own.
+#
+# Copy this file into .github/workflows/ and .mvn/publish-settings.xml into the .mvn folder of the
+# project. The page docs/github-actions.md explains both, and what to set on GitHub.
+name: SBOM
+
+on:
+  push:
+    branches: [main, "release/**"]
+    tags: ["v*"]
+
+# No rights by default. Each job names those that it needs.
+permissions: {}
+
+# The runs of one branch follow each other, and none is cancelled.
+concurrency:
+  group: sbom-${{ github.ref }}
+  queue: max
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the source
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the project and its SBOMs
+        run: mvn --batch-mode verify
+
+      - name: Hand over the SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sboms
+          path: "**/target/bom.json"
+          if-no-files-found: error
+
+  publish-sbom:
+    name: Publish the SBOMs
+    needs: build
+    if: github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # This job takes over nothing from an older run.
+    cache-mode: none
+    environment: pia
+    permissions:
+      contents: read # check out the source
+      id-token: write # request the identity token. No other job has this right
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # The files of the build job stay outside of the checkout.
+      - name: Fetch the files of the build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sboms
+          path: ${{ runner.temp }}/files
+
+      - name: Take over only the SBOMs
+        run: |
+          cd "$RUNNER_TEMP/files"
+          find . -type f -path '*/target/bom.json' -exec cp --parents -t "$GITHUB_WORKSPACE" {} +
+
+      - name: Publish them
+        run: |
+          mvn --batch-mode \
+            --settings .mvn/publish-settings.xml --global-settings .mvn/publish-settings.xml \
+            "-Dmaven.repo.local=$RUNNER_TEMP/repository" \
+            org.eclipse.csi:pia-maven-plugin:1.0.0:publish-sbom
