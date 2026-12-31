@@ -9,6 +9,14 @@ review reads this file first. Every review adds a row to the first table.
 |---|---|---|---|---|---|
 | .specify/extensions/security-review/docs/security-reviews/2026-12-29-publish-sbom-plan.md | plan | 2026-12-29 | MEDIUM | C:0 H:0 M:9 L:4 | A02,A03,A04,A06,A07,A08,A09,A10 |
 | .specify/extensions/security-review/docs/security-reviews/2026-12-30-publish-sbom-tasks.md | tasks | 2026-12-30 | MEDIUM | C:0 H:0 M:4 L:14 | A01,A02,A03,A06,A07,A08,A09,A10 |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phases-1-2.md | branch | 2026-12-31 | INFORMATIONAL | C:0 H:0 M:0 L:0 | A09 |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phase-3.md | branch | 2026-12-31 | LOW | C:0 H:0 M:0 L:1 | A10 |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phase-4.md | branch | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phase-5.md | branch | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phase-6.md | branch | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phases-7-9.md | branch | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phase-10.md | branch | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
+| .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-audit.md | audit | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
 
 ## Lessons
 

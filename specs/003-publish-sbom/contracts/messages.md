@@ -156,6 +156,7 @@ has ignored, and the warnings about unknown names, because either can be the cau
 | Two versions of the plugin in one build | Both versions, and the modules that use them |
 | Maven does not say where a name, a version or an entry of a module was written, so the plugin cannot tell whether the project's own POM sets it | The project and the option. That this happens with a POM in another notation than XML, or after another plugin has replaced the model. To give the name or the version on the command line, or to publish with a separate POM that selects the files and sets their names and versions |
 | A name or a version in `settings.xml` that hides the one of the project's own POM | The profile. To remove it there, or to give the value on the command line |
+| A `false` in `settings.xml` for `pia.skip`, `pia.skipSnapshots` or `pia.dryRun` that hides the value of a POM | The profile. To remove it there, or to set it to `true` |
 | A project without a POM file in which the goal runs and whose model names the plugin | The project. To publish without it, or to set `skip` for it |
 | Network trace that would print the token | The name of the trace option and how to turn it off |
 | Maven works offline (only for a publication with at least one SBOM to send) | That a dry run works offline |

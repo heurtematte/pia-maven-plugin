@@ -233,25 +233,27 @@ unresolved: 0
 
 ## 6. Failure Cases
 
-The Test column stays empty until the code exists. FC-06 merges two cases of the attacker that
-describe the same situation. FC-06 and FC-09 were updated after the answer to question 1.
+The Test column names the test that proves the case: a sample build with real Maven in `src/it/`, a
+case of the release in `.github/release/tests/cases/`, or a unit test in
+`src/test/java/org/eclipse/csi/pia/`. FC-06 merges two cases of the attacker that describe the same
+situation. FC-06 and FC-09 were updated after the answer to question 1.
 
 | Case | Finding | When | Must | Test |
 | --- | --- | --- | --- | --- |
-| FC-01 | F-001 | On Jenkins, the build and the publication are two steps on one agent, and a compromised build plugin has replaced the publishing plugin's jar in the local Maven repository. | The replaced jar is not executed, because the publication runs where no build code has written. | |
-| FC-02 | F-001 | The publication could restore a Maven cache that the build of the same pipeline saved. | The documented publication restores no cache and downloads the plugin again. | |
-| FC-03 | F-001 | The build hands over its whole workspace as an artifact, and a build plugin has changed the POM or added `.mvn/extensions.xml` in it. | The publication takes only the SBOM from the artifact, and Maven reads its configuration from the reviewed commit. | |
-| FC-04 | F-001 | PIA's answer was lost, and only the publication is run again, on a permanent agent that has run other builds in between. | The second run starts from a clean environment and obtains a new token. | |
-| FC-05 | F-001 | The build fails or is cancelled after it has saved its cache or uploaded its artifact. | The publication does not start and no token is obtained. | |
-| FC-06 | F-002 | The project declares no extension but its parent POM does, and the publication calls only the publishing goal. | The documentation says, next to the example, that the extension runs and can take the token, and shows the dedicated POM that avoids it (AR-001). | |
-| FC-07 | F-002 | The repository has a `.mvn/extensions.xml`, and the publication uses a dedicated POM in a subdirectory of the same checkout. | The repository's extension is not loaded. | |
-| FC-08 | F-002 | The example calls the goal without a plugin version, and a compromised version has just been released. | The job runs the version written in the example, not the latest release. | |
-| FC-09 | F-002 | SC-004 is checked on an example whose parent POM brings an extension. | The check lists the extension as code that can get the token, and passes only if the documentation says so next to the example (AR-001). | |
-| FC-10 | F-003 | The address points to a test PIA, and the repository is also registered at the Eclipse installation. | The test server has its own audience, so the Eclipse installation refuses the token that the test server received. | |
-| FC-11 | F-003 | The configured audience names another host than the configured address. | The plugin shows both values and warns about the difference before it obtains a token. | |
-| FC-12 | F-003 | A new version of the parent POM changes the PIA address, and the project itself changes nothing. | The log shows the new address before a token is obtained. | |
-| FC-13 | F-003 | Two SBOMs are published, and the first one was sent to the wrong server, which answered with an error. | No token is requested for the second SBOM, and the message names the server that received the first token. | |
-| FC-14 | F-003 | The wrong server receives the request and never answers, and the maintainer is about to run the job again. | Nothing was sent again automatically, and the message says that this address may hold a token that stays valid until it expires. | |
-| FC-15 | F-004 | A committer without release rights changes the Jenkinsfile of a branch that the instance builds, and uses the token credential in it. | The documentation has said, next to the example, that this person can publish for the project. | |
-| FC-16 | F-004 | A contributor changes the Jenkinsfile in a pull request that nobody has reviewed, and the same instance builds that pull request. | The documented setup runs the target branch's Jenkinsfile, so the contributor gets no token. | |
-| FC-17 | F-004 | The credential is created in a folder, so that only the publication job can use it. | The documentation says that PIA refuses this token because of its issuer, and does not present this setup as working. | |
+| FC-01 | F-001 | On Jenkins, the build and the publication are two steps on one agent, and a compromised build plugin has replaced the publishing plugin's jar in the local Maven repository. | The replaced jar is not executed, because the publication runs where no build code has written. | `PublicationJobRulesTest` |
+| FC-02 | F-001 | The publication could restore a Maven cache that the build of the same pipeline saved. | The documented publication restores no cache and downloads the plugin again. | `PublicationJobRulesTest` |
+| FC-03 | F-001 | The build hands over its whole workspace as an artifact, and a build plugin has changed the POM or added `.mvn/extensions.xml` in it. | The publication takes only the SBOM from the artifact, and Maven reads its configuration from the reviewed commit. | `CopyCommandsTest` |
+| FC-04 | F-001 | PIA's answer was lost, and only the publication is run again, on a permanent agent that has run other builds in between. | The second run starts from a clean environment and obtains a new token. | `PublicationJobRulesTest` |
+| FC-05 | F-001 | The build fails or is cancelled after it has saved its cache or uploaded its artifact. | The publication does not start and no token is obtained. | `PublicationJobRulesTest` |
+| FC-06 | F-002 | The project declares no extension but its parent POM does, and the publication calls only the publishing goal. | The documentation says, next to the example, that the extension runs and can take the token, and shows the dedicated POM that avoids it (AR-001). | `DocumentedTextsTest` |
+| FC-07 | F-002 | The repository has a `.mvn/extensions.xml`, and the publication uses a dedicated POM in a subdirectory of the same checkout. | The repository's extension is not loaded. | `src/it/001-fc-07-dedicated-pom`, `DocumentedTextsTest` |
+| FC-08 | F-002 | The example calls the goal without a plugin version, and a compromised version has just been released. | The job runs the version written in the example, not the latest release. | `PublicationJobRulesTest` |
+| FC-09 | F-002 | SC-004 is checked on an example whose parent POM brings an extension. | The check lists the extension as code that can get the token, and passes only if the documentation says so next to the example (AR-001). | `ForeignCodeTest` |
+| FC-10 | F-003 | The address points to a test PIA, and the repository is also registered at the Eclipse installation. | The test server has its own audience, so the Eclipse installation refuses the token that the test server received. | `DocumentedTextsTest`, `PublicationJobRulesTest` |
+| FC-11 | F-003 | The configured audience names another host than the configured address. | The plugin shows both values and warns about the difference before it obtains a token. | `src/it/001-fc-11-audience-names-another-host` |
+| FC-12 | F-003 | A new version of the parent POM changes the PIA address, and the project itself changes nothing. | The log shows the new address before a token is obtained. | `src/it/001-fc-12-parent-changes-the-address` |
+| FC-13 | F-003 | Two SBOMs are published, and the first one was sent to the wrong server, which answered with an error. | No token is requested for the second SBOM, and the message names the server that received the first token. | `src/it/001-fc-13-wrong-server` |
+| FC-14 | F-003 | The wrong server receives the request and never answers, and the maintainer is about to run the job again. | Nothing was sent again automatically, and the message says that this address may hold a token that stays valid until it expires. | `src/it/001-fc-14-wrong-server-never-answers`, `DocumentedTextsTest` |
+| FC-15 | F-004 | A committer without release rights changes the Jenkinsfile of a branch that the instance builds, and uses the token credential in it. | The documentation has said, next to the example, that this person can publish for the project. | `DocumentedTextsTest` |
+| FC-16 | F-004 | A contributor changes the Jenkinsfile in a pull request that nobody has reviewed, and the same instance builds that pull request. | The documented setup runs the target branch's Jenkinsfile, so the contributor gets no token. | `DocumentedTextsTest` |
+| FC-17 | F-004 | The credential is created in a folder, so that only the publication job can use it. | The documentation says that PIA refuses this token because of its issuer, and does not present this setup as working. | `DocumentedTextsTest` |

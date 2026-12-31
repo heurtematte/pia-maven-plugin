@@ -73,13 +73,14 @@ Each `<sbom>` in `<sboms>` has these elements:
    POM, such as `pia.latest`, gives way to the command line. Two groups are different. `skip`,
    `skipSnapshots` and `dryRun` are on if the POM or the command line says `true`. Another value
    than `true` or `false` on the command line is refused, unless the POM turns the option on anyway.
-   `productName` and `productVersion` on the command line come before the POM, see
-   [`sboms`](#sboms).
-   Maven prefers a parent POM to the project's own POM in two cases: only the parent POM sets the
-   option inside an `<execution>`, or the parent POM sets it as an element and the project as a
-   property. The plugin then takes the value of the project's own POM. For `enabled`, `skip`,
-   `skipSnapshots` and `dryRun`, it does so only if this value prevents a publication. A project
-   that wants the opposite sets the option in an `<execution>` of its own with the same ID (FR-010).
+   So is a `false` in `settings.xml` for a property that a POM sets too, because Maven then no
+   longer tells the value of the POM. `productName` and `productVersion` on the command line come
+   before the POM, see [`sboms`](#sboms). Maven prefers a parent POM to the project's own POM in two
+   cases: only the parent POM sets the option inside an `<execution>`, or the parent POM sets it as
+   an element and the project as a property. The plugin then takes the value of the project's own
+   POM. For `enabled`, `skip`, `skipSnapshots` and `dryRun`, it does so only if this value prevents
+   a publication. A project that wants the opposite sets the option in an `<execution>` of its own
+   with the same ID (FR-010).
 6. A name that the plugin does not know is refused, as an element of its configuration, also inside
    `<sboms>`, or as a property on the command line that starts with `pia.`. This prefix is reserved
    for the plugin, in POMs and in `settings.xml` too. There, however, the plugin only warns, because

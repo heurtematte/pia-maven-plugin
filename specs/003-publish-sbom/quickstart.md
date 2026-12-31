@@ -15,7 +15,7 @@ needs a real PIA, a CI platform or a secret, except the last two sections.
 | Maven, from 3.9.0 on | Everything. The three versions of section 2 for all pairs |
 | Access to Maven Central or to a mirror of it | The first build |
 | `curl`, and a simple shell such as dash or the one of BusyBox | Every `mvn verify`, because it also runs the commands of the documented jobs. Section 5 |
-| `bash`, `jq`, `python3`, `unzip`, `gpg` | Only section 5 |
+| `bash`, `curl`, `gh`, `git`, `gpg`, `jq`, `unzip`, and `python3` with PyYAML or the program `yq` | Only section 5 |
 
 All commands start in the folder of the repository.
 
@@ -61,11 +61,11 @@ begin with `001`.
 
 Two folders prepare files for other samples: `setup-parent` the parent POMs, and
 `setup-repositories` the repositories for the commands of the documented jobs. A sample that needs
-these files runs in a second call, without `clean` in between:
+these files runs in the same call, and Maven runs the two folders first. A second call would not
+find the mock servers, because each call gives them new ports:
 
 ```sh
-mvn verify -DskipTests -Dinvoker.test='setup-*'
-mvn verify -DskipTests -Dinvoker.test='s7-*'
+mvn verify -DskipTests -Dinvoker.test='setup-*,s7-*'
 ```
 
 ## 4. By hand, against the mock PIA
