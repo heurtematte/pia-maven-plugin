@@ -1,0 +1,36 @@
+# The approved public interface of the plugin. The contract is
+# specs/003-publish-sbom/contracts/maven-goal.md.
+#
+# DescriptorTest compares this file with the descriptor of the plugin, which does not contain the
+# environment variables. A changed line is a change for the users of the plugin. An incompatible
+# one needs a new major version.
+
+plugin org.eclipse.csi:pia-maven-plugin
+prefix pia
+
+goal help
+
+goal publish-sbom
+  default phase deploy
+  needs a project
+  supports parallel builds
+  option allowHttpOnLoopback, -Dpia.allowHttpOnLoopback, default false
+  option answerTimeoutSeconds, -Dpia.answerTimeoutSeconds, default 120
+  option audience, only in a POM, no default
+  option connectTimeoutSeconds, -Dpia.connectTimeoutSeconds, default 10
+  option dryRun, -Dpia.dryRun, default false
+  option enabled, only in a POM, default false
+  option endpoint, only in a POM, no default
+  option latest, -Dpia.latest, default true
+  option productName, -Dpia.productName, no default
+  option productVersion, -Dpia.productVersion, no default
+  option sboms, only in a POM, no default
+  option skip, -Dpia.skip, default false
+  option skipSnapshots, -Dpia.skipSnapshots, default false
+  option tokenSource, -Dpia.tokenSource, no default
+
+environment variable ACTIONS_ID_TOKEN_REQUEST_TOKEN
+environment variable ACTIONS_ID_TOKEN_REQUEST_URL
+environment variable PIA_AUDIENCE
+environment variable PIA_ENDPOINT
+environment variable PIA_ID_TOKEN

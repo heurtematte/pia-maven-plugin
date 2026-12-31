@@ -1,0 +1,415 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- The release accepts only a short list of elements and properties in this file, because it uses
+       the file next to the signing key. See specs/003-publish-sbom/contracts/ci-and-release.md,
+       "What `verify` requires". -->
+
+  <groupId>org.eclipse.csi</groupId>
+  <artifactId>pia-maven-plugin</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <packaging>maven-plugin</packaging>
+
+  <name>PIA Maven Plugin</name>
+  <description>Publishes existing CycloneDX SBOMs of a Maven project to a PIA installation. The CI job authenticates with its identity token.</description>
+  <url>https://github.com/heurtematte/pia-maven-plugin</url>
+  <inceptionYear>2026</inceptionYear>
+  <organization>
+    <name>Eclipse Common Security Infrastructure</name>
+    <url>https://projects.eclipse.org/projects/technology.csi</url>
+  </organization>
+  <licenses>
+    <license>
+      <name>EPL-2.0</name>
+      <url>https://www.eclipse.org/legal/epl-2.0/</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <name>The maintainers of the PIA Maven Plugin</name>
+      <organization>Eclipse Common Security Infrastructure</organization>
+      <organizationUrl>https://projects.eclipse.org/projects/technology.csi</organizationUrl>
+    </developer>
+  </developers>
+
+  <!-- The oldest Maven that can run the plugin. Older ones refuse it with this version in the message. -->
+  <prerequisites>
+    <maven>${version.maven}</maven>
+  </prerequisites>
+
+  <scm>
+    <connection>scm:git:https://github.com/heurtematte/pia-maven-plugin.git</connection>
+    <developerConnection>scm:git:https://github.com/heurtematte/pia-maven-plugin.git</developerConnection>
+    <url>https://github.com/heurtematte/pia-maven-plugin</url>
+  </scm>
+
+  <properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Fixed, so that two builds of the same commit give the same files. -->
+    <project.build.outputTimestamp>2026-12-31T00:00:00Z</project.build.outputTimestamp>
+
+    <!-- The oldest supported Maven, for the compiler and for <prerequisites>. Dependabot leaves it alone. -->
+    <version.maven>3.9.0</version.maven>
+    <version.plugin-tools>3.16.0</version.plugin-tools>
+    <version.jackson>3.3.1</version.jackson>
+    <version.junit>5.14.5</version.junit>
+
+    <!-- Plugins that only the sample builds in src/it/ use. -->
+    <version.cyclonedx-maven-plugin>2.9.3</version.cyclonedx-maven-plugin>
+    <version.flatten-maven-plugin>1.10.2</version.flatten-maven-plugin>
+    <version.maven-bundle-plugin>6.2.0</version.maven-bundle-plugin>
+    <version.maven-dependency-plugin>3.11.0</version.maven-dependency-plugin>
+    <version.maven-help-plugin>3.6.0</version.maven-help-plugin>
+
+    <!-- Sample builds that run at the same time: one for each processor. -->
+    <invoker.parallelThreads>1C</invoker.parallelThreads>
+
+    <!-- No secrets: only the mock PIA of the tests accepts them. The second part of the token says so in Base64. -->
+    <it.token>eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJwaWEuZXhhbXBsZS5vcmciLCJleHAiOjQxMDI0NDQ4MDAsInN1YiI6Imtub3duIiwianRpIjoidGhyb3dhd2F5LXRva2VuLW9mLXRoZS1zYW1wbGUtYnVpbGRzIn0.VGhpcyBpcyBubyBzaWduYXR1cmUuIE9ubHkgdGhlIG1vY2sgUElBIG9mIHRoZSB0ZXN0cyBhY2NlcHRzIHRoaXMgdG9rZW4u</it.token>
+    <it.credential>throwaway-credential-of-the-token-requests</it.credential>
+  </properties>
+
+  <dependencies>
+    <!-- The only runtime dependency. The Enforcer refuses every other one. -->
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-core</artifactId>
+      <version>${version.jackson}</version>
+    </dependency>
+
+    <!-- Supplied by Maven, or needed only by the compiler. -->
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-plugin-api</artifactId>
+      <version>${version.maven}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-core</artifactId>
+      <version>${version.maven}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven.plugin-tools</groupId>
+      <artifactId>maven-plugin-annotations</artifactId>
+      <version>${version.plugin-tools}</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${version.junit}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <resources>
+      <!-- The text of the license, for the plugin JAR and for the sources JAR. -->
+      <resource>
+        <directory>${project.basedir}</directory>
+        <targetPath>META-INF</targetPath>
+        <includes>
+          <include>LICENSE</include>
+        </includes>
+      </resource>
+    </resources>
+
+    <pluginManagement>
+      <plugins>
+        <!-- Plugins that Maven calls by itself. -->
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-clean-plugin</artifactId>
+          <version>3.5.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>3.5.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>3.5.1</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-install-plugin</artifactId>
+          <version>3.2.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>3.2.0</version>
+        </plugin>
+
+        <!-- Plugins that only the sample builds use. They stand here, because Dependabot does not read the samples. -->
+        <plugin>
+          <groupId>org.cyclonedx</groupId>
+          <artifactId>cyclonedx-maven-plugin</artifactId>
+          <version>${version.cyclonedx-maven-plugin}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>flatten-maven-plugin</artifactId>
+          <version>${version.flatten-maven-plugin}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.felix</groupId>
+          <artifactId>maven-bundle-plugin</artifactId>
+          <version>${version.maven-bundle-plugin}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-dependency-plugin</artifactId>
+          <version>${version.maven-dependency-plugin}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-help-plugin</artifactId>
+          <version>${version.maven-help-plugin}</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <!-- Quality rules. A format or a dependency that is not allowed stops the build at its beginning. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <version>3.8.0</version>
+        <executions>
+          <execution>
+            <id>fixed-versions-and-approved-dependencies</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requirePluginVersions>
+                  <!-- Maven knows this plugin by default, but the project has no site. -->
+                  <unCheckedPluginList>org.apache.maven.plugins:maven-site-plugin</unCheckedPluginList>
+                </requirePluginVersions>
+                <banDynamicVersions/>
+                <bannedDependencies>
+                  <message>Every user of the plugin gets its runtime dependencies. Justify a new one in the pull request, then add it to this rule in pom.xml.</message>
+                  <excludes>
+                    <exclude>*:*:*:*:compile</exclude>
+                    <exclude>*:*:*:*:runtime</exclude>
+                  </excludes>
+                  <includes>
+                    <include>tools.jackson.core:jackson-core:*:jar:compile</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>3.12.0</version>
+        <configuration>
+          <java>
+            <palantirJavaFormat/>
+          </java>
+        </configuration>
+        <executions>
+          <execution>
+            <id>format</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+        <configuration>
+          <!-- Without it, Java 17 and 21 warn about the annotations of the Plugin Tools. -->
+          <proc>none</proc>
+          <showWarnings>true</showWarnings>
+          <failOnWarning>true</failOnWarning>
+          <compilerArgs>
+            <arg>-Xlint:all</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>com.github.spotbugs</groupId>
+        <artifactId>spotbugs-maven-plugin</artifactId>
+        <version>4.10.5.0</version>
+        <configuration>
+          <effort>Max</effort>
+          <threshold>Low</threshold>
+          <!-- FindReturnRef asks for a copy of every array and list. The content of an SBOM can be too large for that.
+               InheritanceUnsafeGetResource complains about the generated goal `help`. -->
+          <omitVisitors>FindReturnRef,InheritanceUnsafeGetResource</omitVisitors>
+        </configuration>
+        <executions>
+          <execution>
+            <id>known-mistakes</id>
+            <phase>package</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- The descriptor of the plugin and its goal `help`. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-plugin-plugin</artifactId>
+        <version>${version.plugin-tools}</version>
+        <configuration>
+          <helpPackageName>org.eclipse.csi.pia.maven</helpPackageName>
+        </configuration>
+        <executions>
+          <execution>
+            <id>help</id>
+            <goals>
+              <goal>helpmojo</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.7.0</version>
+        <configuration>
+          <!-- Both switch off a protection of the JDK. The tests of the package `transport` show that the plugin does
+               not rely on it. Java reads these properties only once, so they have to be set from the start. -->
+          <argLine>-Djdk.internal.httpclient.disableHostnameVerification=true -Djdk.httpclient.enableAllMethodRetry=true</argLine>
+        </configuration>
+      </plugin>
+
+      <!-- The sample builds in src/it/, each with a real Maven. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.9.0</version>
+        <executions>
+          <execution>
+            <id>ports-of-the-mock</id>
+            <phase>pre-integration-test</phase>
+            <goals>
+              <goal>reserve-network-port</goal>
+            </goals>
+            <configuration>
+              <portNames>
+                <portName>mock.port</portName>
+                <portName>mock.https.port</portName>
+                <portName>mock.proxy.port</portName>
+                <portName>mock.forbidden.port</portName>
+              </portNames>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-invoker-plugin</artifactId>
+        <version>3.10.1</version>
+        <configuration>
+          <failIfNoProjects>true</failIfNoProjects>
+          <streamLogsOnFailures>true</streamLogsOnFailures>
+          <writeJunitReport>true</writeJunitReport>
+          <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
+          <settingsFile>src/it/settings.xml</settingsFile>
+          <mavenOpts>-Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1</mavenOpts>
+
+          <!-- prebuild.N.groovy runs before build N and verify.N.groovy after it. -->
+          <preBuildHookScript>prebuild</preBuildHookScript>
+          <postBuildHookScript>verify</postBuildHookScript>
+          <addTestClassPath>true</addTestClassPath>
+          <scriptVariables>
+            <ports>${mock.port},${mock.https.port},${mock.proxy.port},${mock.forbidden.port}</ports>
+            <target>${project.build.directory}</target>
+            <token>${it.token}</token>
+            <credential>${it.credential}</credential>
+          </scriptVariables>
+
+          <!-- The samples do not see the variables of the job or the computer that runs them. -->
+          <environmentVariables>
+            <MAVEN_ARGS/>
+            <PIA_ENDPOINT/>
+            <PIA_AUDIENCE/>
+            <PIA_ID_TOKEN/>
+            <ACTIONS_ID_TOKEN_REQUEST_URL/>
+            <ACTIONS_ID_TOKEN_REQUEST_TOKEN/>
+          </environmentVariables>
+
+          <!-- An own repository. That of the contributor is chained to it and only read. -->
+          <localRepositoryPath>${project.build.directory}/it-repo</localRepositoryPath>
+          <properties>
+            <maven.repo.local.tail>${settings.localRepository}</maven.repo.local.tail>
+            <!-- Several samples write into it at the same time. -->
+            <aether.syncContext.named.factory>file-lock</aether.syncContext.named.factory>
+            <aether.syncContext.named.nameMapper>file-gav</aether.syncContext.named.nameMapper>
+            <!-- A profile in the settings of a contributor can name another repository for the deployment. -->
+            <altReleaseDeploymentRepository>samples::file:target/deployed</altReleaseDeploymentRepository>
+            <altSnapshotDeploymentRepository>samples::file:target/deployed</altSnapshotDeploymentRepository>
+            <!-- With -X, the Resources Plugin and the Bundle Plugin print every environment variable. -->
+            <org.slf4j.simpleLogger.log.org.apache.maven.shared.filtering>info</org.slf4j.simpleLogger.log.org.apache.maven.shared.filtering>
+            <org.slf4j.simpleLogger.log.org.apache.felix>info</org.slf4j.simpleLogger.log.org.apache.felix>
+          </properties>
+        </configuration>
+        <executions>
+          <execution>
+            <id>samples</id>
+            <goals>
+              <goal>install</goal>
+              <goal>run</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- The two other JARs of a release. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-source-plugin</artifactId>
+        <version>3.5.0</version>
+        <executions>
+          <execution>
+            <id>sources</id>
+            <goals>
+              <goal>jar-no-fork</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>3.12.0</version>
+        <configuration>
+          <doclint>all,-missing</doclint>
+          <failOnWarnings>true</failOnWarnings>
+        </configuration>
+        <executions>
+          <execution>
+            <id>javadoc</id>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

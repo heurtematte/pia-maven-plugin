@@ -1,0 +1,3 @@
+<!-- The samples use no settings of the person who runs them. Behind a mirror, start the build with
+     -Dinvoker.mergeUserSettings=true. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"/>
