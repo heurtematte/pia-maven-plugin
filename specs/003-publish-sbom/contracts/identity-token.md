@@ -134,7 +134,8 @@ the address (001, FR-003). An audience names a host
 
 Every other audience, such as `urn:example:pia` or a UUID, names no host, and there is no warning.
 The hosts are compared without upper and lower case, without the port and a dot at the end, and in
-the ASCII form of international names. The warning never stops a publication.
+the ASCII form of international names. The warning never stops a publication. An audience that the
+plugin has taken from the address never leads to it (003, FR-006).
 
 ## How the plugin protects the token
 
@@ -176,7 +177,7 @@ host and the status.
 | The value is not a token | It names the rule: characters, number of parts, or content. The source has to hold the token alone, without quotes, `Bearer` or JSON around it |
 | The token is encrypted | Ask the platform for a signed token |
 | The token is not signed | Use the identity token of the platform |
-| The token names no audience, or another one | It shows the expected and the actual audience. Set the audience where the token is created, or correct the option |
+| The token names no audience, or another one | It shows the expected and the actual audience. Set the audience where the token is created, or set the option to the one that PIA expects |
 
 ## The platforms
 

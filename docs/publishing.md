@@ -13,8 +13,9 @@ the CycloneDX Maven plugin.
 | [Direct call](#direct-call) in a job of its own | Recommended. No other code of the build runs in the job that can get an identity token |
 | [Part of a build](#part-of-a-build) | If the project has only one job |
 
-Both need the address of the PIA installation and its audience in a POM. This can be the POM of the
-project or a parent POM, also in `<pluginManagement>`.
+Both need the address of the PIA installation in a POM, and its audience if it is another text than
+the host of the address. This can be the POM of the project or a parent POM, also in
+`<pluginManagement>`.
 
 ```xml
 <plugin>
@@ -27,6 +28,9 @@ project or a parent POM, also in `<pluginManagement>`.
   </configuration>
 </plugin>
 ```
+
+The audience can be left out if it is the host of the address, see
+[options.md](options.md#endpoint-and-audience).
 
 This configuration alone never publishes anything in a build.
 

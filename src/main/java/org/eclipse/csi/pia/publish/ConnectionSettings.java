@@ -4,12 +4,13 @@ import java.math.BigInteger;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.eclipse.csi.pia.identity.AudienceHost;
 import org.eclipse.csi.pia.identity.TokenSource;
+import org.eclipse.csi.pia.publish.OptionValue.Origin;
 import org.eclipse.csi.pia.service.PiaClient;
 import org.eclipse.csi.pia.service.SbomUpload;
 import org.eclipse.csi.pia.text.Text;
@@ -18,7 +19,7 @@ import org.eclipse.csi.pia.text.Text;
  * What a project says about the connection to PIA.
  *
  * @param endpoint the base address of the installation
- * @param audience the audience that the installation expects
+ * @param audience the audience that the installation expects. If nobody has set one, it is the host of the address
  * @param tokenSource how the token is obtained
  * @param connectTimeoutSeconds the time limit until a connection is ready
  * @param answerTimeoutSeconds the time limit for sending and for the answer
@@ -33,6 +34,20 @@ public record ConnectionSettings(
         OptionValue allowHttpOnLoopback) {
     /** More seconds than any build lasts. Java could not count with much more. */
     private static final BigInteger LONGEST = BigInteger.valueOf(Integer.MAX_VALUE);
+
+    /** Takes the audience from the address if nobody has set one. An address with a problem supplies nothing. */
+    public ConnectionSettings {
+        if (audience.origin() == Origin.DEFAULT
+                && canBeChecked(endpoint)
+                && addressProblem(endpoint, allowHttpOnLoopback).isEmpty()) {
+            audience = new OptionValue(
+                    audience.name(),
+                    AudienceHost.of(endpoint.value()),
+                    Origin.DEFAULT,
+                    "host of the endpoint",
+                    OptionValue.Gap.NONE);
+        }
+    }
 
     /**
      * Gives the time limit until a connection is ready.
@@ -52,6 +67,11 @@ public record ConnectionSettings(
         return limit(answerTimeoutSeconds);
     }
 
+    /** Whether nobody has set the audience, so that it is the host of the address. */
+    boolean audienceFromAddress() {
+        return audience.origin() == Origin.DEFAULT && !audience.value().isEmpty();
+    }
+
     private static Duration limit(OptionValue seconds) {
         return Duration.ofSeconds(new BigInteger(seconds.value()).min(LONGEST).intValueExact());
     }
@@ -64,9 +84,7 @@ public record ConnectionSettings(
             problems.add(allowHttpOnLoopback.neitherOnNorOff());
         }
         if (canBeChecked(endpoint)) {
-            // A wrong switch is a problem of its own. It must not lead to a second one here.
-            String problem =
-                    PiaClient.endpointProblem(endpoint.value(), allowHttpOnLoopback.mayBeOn(), SbomUpload.PATH);
+            String problem = addressProblem(endpoint, allowHttpOnLoopback);
             if (!problem.isEmpty()) {
                 problems.add(endpoint.wrong(
                         problem, "Set the base address of the installation, such as https://pia.example.org."));
@@ -87,6 +105,11 @@ public record ConnectionSettings(
         return problems.stream();
     }
 
+    /** A wrong switch is a problem of its own. It must not lead to a second one here. */
+    private static String addressProblem(OptionValue endpoint, OptionValue allowHttpOnLoopback) {
+        return PiaClient.endpointProblem(endpoint.value(), allowHttpOnLoopback.mayBeOn(), SbomUpload.PATH);
+    }
+
     private Stream<OptionValue> values() {
         return Stream.of(endpoint, audience, tokenSource, connectTimeoutSeconds, answerTimeoutSeconds);
     }
@@ -96,18 +119,16 @@ public record ConnectionSettings(
         return !value.value().isEmpty() && value.problem().isEmpty();
     }
 
-    /** The address and the audience have no default. Only a project that selects an SBOM needs them. */
+    /** The address has no default. Only a project that selects an SBOM needs it. */
     Stream<Problem> missing() {
-        return Stream.of(endpoint, audience)
+        return Stream.of(endpoint)
                 .filter(value -> value.isComplete() && value.value().isEmpty())
                 .map(value -> new Problem(
-                        "Option " + value.name(),
+                        "Option endpoint",
                         "",
                         "it is not set",
-                        "Set <" + value.name()
-                                + "> in the configuration of the plugin, or the environment variable PIA_"
-                                + value.name().toUpperCase(Locale.ROOT) + ", for example to "
-                                + (value == endpoint ? "https://pia.example.org." : "pia.example.org.")));
+                        "Set <endpoint> in the configuration of the plugin, or the environment variable PIA_ENDPOINT, for"
+                                + " example to https://pia.example.org."));
     }
 
     /**
@@ -115,6 +136,11 @@ public record ConnectionSettings(
      * a problem of its own does not count, because it would only lead to a second message about the same mistake.
      */
     static Stream<Problem> differences(List<ProjectSettings> projects) {
+        boolean oneAddress = projects.stream()
+                        .map(each -> each.connection().endpoint().value())
+                        .distinct()
+                        .count()
+                == 1;
         return Stream.<Function<ConnectionSettings, OptionValue>>of(
                         ConnectionSettings::endpoint,
                         ConnectionSettings::audience,
@@ -124,7 +150,7 @@ public record ConnectionSettings(
                         ConnectionSettings::allowHttpOnLoopback)
                 .map(option -> projects.stream()
                         .map(each -> Map.entry(each.project(), option.apply(each.connection())))
-                        .filter(each -> each.getValue().problem().isEmpty())
+                        .filter(each -> counts(each.getValue(), oneAddress))
                         .toList())
                 .filter(option -> option.stream()
                                 .map(each -> each.getValue().value())
@@ -141,5 +167,13 @@ public record ConnectionSettings(
                                         .distinct()
                                         .collect(Collectors.joining(", ")),
                         "All SBOMs of a build go to one installation. Use the same value everywhere."));
+    }
+
+    /** An audience from the address differs with the address, or is missing with it. That is one mistake, not two. */
+    private static boolean counts(OptionValue value, boolean oneAddress) {
+        return value.problem().isEmpty()
+                && (!value.name().equals("audience")
+                        || value.origin() != Origin.DEFAULT
+                        || oneAddress && !value.value().isEmpty());
     }
 }

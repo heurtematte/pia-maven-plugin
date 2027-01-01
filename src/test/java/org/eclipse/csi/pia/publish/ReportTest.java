@@ -71,6 +71,38 @@ class ReportTest extends CompletePublication {
         assertEquals(0, count("WARNING"));
     }
 
+    /** FR-006. Without an audience of its own, the address decides, and the overview says so. */
+    @Test
+    void namesTheAddressAsTheOriginOfTheAudience() throws Exception {
+        sbom("target/bom.json", "my-product", "1.1.0");
+        environment.put("PIA_ID_TOKEN", Tokens.token("127.0.0.1"));
+        pia.answerUploads(MockAnswer.of(401, "{\"detail\": \"Invalid audience\"}"));
+
+        String message = failure(project()
+                .connection(endpoint, own("allowHttpOnLoopback", "true"), value("audience", "", Origin.DEFAULT)));
+
+        assertEquals(1, count("INFO   Audience: \"127.0.0.1\" (host of the endpoint)"));
+        assertEquals(0, count("WARNING"));
+        assertTrue(
+                message.contains("the installation does not expect the audience \"127.0.0.1\". It is the host of the"
+                        + " address, because no audience is set. If PIA expects another one, set <audience> or"
+                        + " PIA_AUDIENCE;"),
+                message);
+    }
+
+    /** A token for another installation stays in the job. */
+    @Test
+    void sendsNoTokenForAnotherAudienceThanThatOfTheAddress() throws Exception {
+        sbom("target/bom.json", "my-product", "1.1.0");
+
+        String message = failure(project()
+                .connection(endpoint, own("allowHttpOnLoopback", "true"), value("audience", "", Origin.DEFAULT)));
+
+        assertTrue(message.contains("the token names another audience"), message);
+        assertTrue(message.contains("set the option <audience> to the one that PIA expects"), message);
+        assertEquals(0, pia.begunUploads());
+    }
+
     /** FR-010. The line comes before a failure too, because it can be the reason. It never repeats the value. */
     @Test
     void namesThePlaceOfAnIgnoredNameBeforeEverythingElse() throws Exception {
@@ -230,7 +262,7 @@ class ReportTest extends CompletePublication {
         String message = failure(project);
 
         assertEquals(State.REFUSED, publication.state());
-        assertEquals("No SBOM was sent. The plugin found 6 problems before it obtained a token:", first(message));
+        assertEquals("No SBOM was sent. The plugin found 5 problems before it obtained a token:", first(message));
         for (String part : List.of(
                 "Option endpoint: ",
                 "connectTimeoutSeconds",
@@ -424,7 +456,7 @@ class ReportTest extends CompletePublication {
         for (String part : List.of(
                 "Possible causes:",
                 "the token is invalid or has expired",
-                "does not expect the audience",
+                "does not expect the audience of the token;",
                 "does not accept the platform, the instance, the repository, the project or the event",
                 "PIA cannot reach the token service",
                 "no product is registered under exactly the name \"my-product\"",

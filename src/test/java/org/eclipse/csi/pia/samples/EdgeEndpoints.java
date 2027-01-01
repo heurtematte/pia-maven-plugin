@@ -34,7 +34,9 @@ public final class EdgeEndpoints extends Sample {
             }
             default -> {
                 says("The plugin found 2 problems", "Option endpoint (POM ", "Option audience (POM ");
-                saysTimes(2, "The plugin does not use the environment variable instead.");
+                says(
+                        "The plugin does not use the environment variable instead.",
+                        "The plugin does not use the environment variable or the host of the address instead.");
             }
         }
     }

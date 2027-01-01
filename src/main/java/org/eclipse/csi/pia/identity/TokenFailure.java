@@ -94,7 +94,7 @@ public final class TokenFailure extends Exception {
         private static final String ALONE =
                 "The source has to hold the token alone, without quotes, Bearer or JSON around it.";
         private static final String AUDIENCE =
-                "Set the audience where the token is created, or correct the option <audience>.";
+                "Set the audience where the token is created, or set the option <audience> to the one that PIA expects.";
 
         private final String words;
         private final String correction;

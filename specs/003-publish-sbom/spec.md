@@ -47,8 +47,9 @@ with the expected product name, product version and latest flag.
 5. **Given** an SBOM that is missing, empty, malformed or not in the CycloneDX JSON format, **When**
    the publication runs, **Then** it fails before it obtains a token, and the message names the
    file, the problem and the correction, but quotes nothing from the file.
-6. **Given** no address or no audience, **When** the publication runs, **Then** it fails, and the
-   message names the option and the environment variable that can supply the missing value.
+6. **Given** no address, **When** the publication runs, **Then** it fails, and the message names the
+   option and the environment variable that can supply it. **Given** an address but no audience, the
+   audience is the host of the address, and the plugin says so before it obtains a token.
 7. **Given** a project that relies on the default name and version, and an SBOM that states another
    name or version, **When** the publication runs, **Then** it fails before it obtains a token, and
    the message shows both values and says how to configure the right one.
@@ -489,12 +490,16 @@ The numbers in parentheses are the principles of the
 
 **Configuring the publication**
 
-- **FR-006**: The address (endpoint) and the audience of the PIA installation MUST have no default.
-  Each comes from the plugin configuration or from a documented environment variable, and from
-  nowhere else. The configuration MUST take precedence. Before it obtains a token, the plugin MUST
-  show both values and where each one comes from. All the SBOMs of a build MUST go to the same
-  installation: if the projects that select them have different addresses or audiences, the
-  publication MUST fail. (I, III)
+- **FR-006**: The address (endpoint) of the PIA installation MUST have no default. The address and
+  the audience each come from the plugin configuration or from a documented environment variable.
+  The configuration MUST take precedence. If neither supplies an audience, it MUST be the host of
+  the address, in lower case, without the port, the path and a dot at the end. An audience that the
+  configuration sets without a complete value is a mistake, and the plugin MUST NOT replace it.
+  Nothing else supplies one of the two values. Before it obtains a token, the plugin MUST show both
+  values and where each one comes from. If PIA answers with 401 and the audience comes from the
+  address, the message MUST say so and name the option and the variable that set another one. All
+  the SBOMs of a build MUST go to the same installation: if the projects that select them have
+  different addresses or audiences, the publication MUST fail. (I, III)
 - **FR-007**: The configured address is the base address of the installation, and the plugin MUST
   add the path of the service itself, so that the same address can serve later PIA services. It MUST
   refuse an address that already contains this path, a user name or a password, and MUST NOT show
@@ -559,7 +564,7 @@ The numbers in parentheses are the principles of the
   is parallel or runs the goal several times. It MUST refuse to publish if the same file is selected
   twice, in one project or in two, or if two SBOMs have the same product name and version. (II)
 - **FR-016**: Before it obtains a token, the plugin MUST check that:
-  - the address and the audience are set, and the address is valid;
+  - the address is set and valid, and an audience that is set has a complete value;
   - each path and each pattern finds a file, and each selected file can be read and contains
     well-formed JSON that identifies itself as CycloneDX and states the version of this format;
   - every SBOM states the default name and version of FR-008 for its main component, unless the
@@ -1021,3 +1026,7 @@ Specification 001 defines the identity token, the audience and the PIA installat
 - Q: How can the newest state of the plugin be tried out before a release? A: Each change of the
   main branch whose checks pass stores a SNAPSHOT version on GitHub Packages (002, FR-021). It is
   unsigned and no release. Releases keep their own rules (FR-034 to FR-043).
+- Q: Does a project have to set the audience if it is the host of the address? A: No. Without an
+  audience, the plugin uses this host (FR-006). A token that a wrong address receives then names the
+  host of this address, so an installation with another audience refuses it. PIA itself does not
+  take its audience from its address. If both differ, the project still has to set the audience.

@@ -12,13 +12,13 @@ public final class EdgeSeveralProblems extends Sample {
     @Override
     protected void check(int build) {
         says(
-                "The plugin found 7 problems before it obtained a token:",
+                "The plugin found 6 problems before it obtained a token:",
                 "Option endpoint (",
-                "Option audience: it is not set.",
                 "Option connectTimeoutSeconds (",
                 "Option latest (",
                 "Element <skipp>",
                 "\"sbom/missing.json\"",
                 "\"sbom/other.json\"");
+        saysNot("Option audience");
     }
 }

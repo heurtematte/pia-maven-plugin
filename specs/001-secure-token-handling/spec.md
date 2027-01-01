@@ -255,7 +255,8 @@ audience. The mock PIA receives no request.
   them protects the token from other code in the same job.
 - **Request credential**: what some platforms give a job so that it can ask for tokens. It is more
   sensitive than a token, because it can obtain tokens for any audience.
-- **PIA installation**: the address and the audience that the project has configured.
+- **PIA installation**: the address that the project has configured, with its audience. If the
+  project has configured no audience, 003, FR-006 says which one counts.
 
 ## Success Criteria *(mandatory)*
 

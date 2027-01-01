@@ -28,7 +28,7 @@ connection with this one.
 | Option | Command line | Environment variable | Default |
 | --- | --- | --- | --- |
 | `endpoint` | none | `PIA_ENDPOINT` | none, required |
-| `audience` | none | `PIA_AUDIENCE` | none, required |
+| `audience` | none | `PIA_AUDIENCE` | none. Without the variable, the host of `endpoint` is used |
 | `enabled` | none | none | `false` |
 | `skip` | `pia.skip` | none | `false` |
 | `skipSnapshots` | `pia.skipSnapshots` | none | `false` |
@@ -114,12 +114,17 @@ path of the service. It refuses:
   form;
 - an address that already contains `/v1/upload/sbom`. The message shows the address to use.
 
-`audience` is the exact text that the installation expects. The plugin warns if it names another
-host than `endpoint`, see [identity-token.md](identity-token.md).
+`audience` is the exact text that the installation expects. If neither a POM nor `PIA_AUDIENCE` sets
+it, the audience is the host of `endpoint`, in lower case, without the port, the path and a dot at
+the end. The overview then names "host of the endpoint" as its origin. An address that cannot be
+used supplies no audience, and its problem is the only one that is reported. An `audience` in a POM
+that is empty or uses an undefined property is a problem, and the host does not replace it. The
+plugin warns if the audience names another host than `endpoint`, see
+[identity-token.md](identity-token.md).
 
-A project needs both only if it selects an SBOM. If no project of the build selects one, the
-publication fails anyway. Its message then also names an address or an audience that is missing in a
-project that would publish or make a dry run.
+A project needs an address only if it selects an SBOM. If no project of the build selects one, the
+publication fails anyway. Its message then also names an address that is missing in a project that
+would publish or make a dry run.
 
 ### `enabled`
 
