@@ -34,13 +34,27 @@ A pull request needs a security review before it is merged if it touches
 - the classes `EndOfBuild`, `MavenProxy`, `Publication` or `PublicationFailure`, which handle the
   token, the environment variables, the login of a proxy and the error that Maven prints,
 - the documented jobs in `docs/examples/` and their settings files,
-- `release.yml`, `dependency-graph.yml`, `.github/release/` or `KEYS`,
+- `release.yml`, `dependency-graph.yml`, the job `snapshot` in `ci.yml`, `.github/release/` or
+  `KEYS`,
 - in `pom.xml`, the runtime dependency or the entries of the three release plugins
   `maven-gpg-plugin`, `central-publishing-maven-plugin` and `build-helper-maven-plugin`.
 
 This is also true for the weekly pull request of Dependabot if it contains one of these changes.
 Some of them never come with an update, such as those of `KEYS`, of the release scripts and of the
 packages `json` and `text`.
+
+## SNAPSHOT versions
+
+After each merge, the job `SNAPSHOT version` in [ci.yml](../.github/workflows/ci.yml) stores the
+version of the main branch on GitHub Packages, once all checks have passed. It needs no secret and
+no authorization. [security.md](security.md#a-snapshot-version-for-a-trial) says how to use it.
+
+- Everyone who can merge can publish such a version. It has no signature and is no release.
+- The job stores nothing if the version in `pom.xml` has no `-SNAPSHOT`, or if the main branch
+  already has a newer commit. Its notice gives the reason.
+- If the job fails, the checks are still valid. Choose "Re-run failed jobs", within 7 days.
+- GitHub keeps every stored version. Delete old ones from time to time on the page of the package.
+  Never delete a version without `-SNAPSHOT` there.
 
 ## Updates
 

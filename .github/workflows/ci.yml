@@ -1,7 +1,8 @@
-# Checks every pull request and every change on the main branch.
+# Checks every pull request and every change on the main branch. After a change on the main branch,
+# it also stores the SNAPSHOT version on GitHub Packages.
 #
-# This workflow runs code that nobody has reviewed yet. It never gets a secret, a right to write or
-# an identity token.
+# The checks run code that nobody has reviewed yet. They never get a secret, a right to write or an
+# identity token. Only the last job has a right to write. It does not run for a pull request.
 name: CI
 
 on:
@@ -88,6 +89,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      # Only one of the combinations keeps them. The last job stores exactly these files.
+      - name: Keep the files of the SNAPSHOT version
+        if: ${{ github.event_name == 'push' && matrix.java == 21 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: snapshot
+          path: |
+            pom.xml
+            target/pia-maven-plugin-*.jar
+          if-no-files-found: error
+          retention-days: 7
+
   workflows:
     name: Workflow files
     runs-on: ubuntu-latest
@@ -155,3 +168,85 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: test "$RESULTS" = "success success"
+
+  # For trials, unsigned. Releases come only from release.yml. This job runs no code of the project:
+  # it has no checkout, and Maven only stores the files that the checks have built and tested. If it
+  # fails, the checks have still passed, and "Re-run failed jobs" repeats it.
+  snapshot:
+    name: SNAPSHOT version
+    needs: required
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write # store the files on GitHub Packages
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Maven
+        env:
+          MAVEN_VERSION: 3.9.16
+          MAVEN_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+        run: |
+          archive="$RUNNER_TEMP/maven.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
+          echo "$MAVEN_SHA512  $archive" | sha512sum --check --strict
+          tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Take the files that were tested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: snapshot
+          path: ${{ runner.temp }}/snapshot
+
+      # Maven starts in an empty folder. Otherwise it would read the POM and load its plugins.
+      - name: Store them on GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          files="$RUNNER_TEMP/snapshot"
+          jar=$(find "$files/target" -name '*-javadoc.jar')
+          base="${jar%-javadoc.jar}"
+          version="${base##*/pia-maven-plugin-}"
+          for file in "$base.jar" "$base-sources.jar" "$files/pom.xml"; do
+            test -f "$file"
+          done
+          if [[ "$version" != *-SNAPSHOT ]]; then
+            echo "::notice title=Nothing is stored::$version is no SNAPSHOT version. Only release.yml stores it."
+            exit 0
+          fi
+
+          cat > "$RUNNER_TEMP/settings.xml" <<'END'
+          <settings>
+            <servers>
+              <server>
+                <id>github</id>
+                <username>${env.GITHUB_ACTOR}</username>
+                <password>${env.GITHUB_TOKEN}</password>
+              </server>
+            </servers>
+          </settings>
+          END
+          mkdir -p "$RUNNER_TEMP/empty"
+          cd "$RUNNER_TEMP/empty"
+
+          newest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          test -n "$newest"
+          if [ "$newest" != "$GITHUB_SHA" ]; then
+            echo "::notice title=Nothing is stored::The main branch has a newer commit. Its run stores the version."
+            exit 0
+          fi
+          mvn --batch-mode --settings "$RUNNER_TEMP/settings.xml" \
+            org.apache.maven.plugins:maven-deploy-plugin:3.2.0:deploy-file \
+            -DrepositoryId=github \
+            "-Durl=https://maven.pkg.github.com/$GITHUB_REPOSITORY" \
+            "-DpomFile=$files/pom.xml" \
+            "-Dfile=$base.jar" \
+            "-Dsources=$base-sources.jar" \
+            "-Djavadoc=$base-javadoc.jar"

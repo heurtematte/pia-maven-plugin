@@ -11,7 +11,7 @@ without a prefix belongs to 003.
 
 | File | Purpose |
 | --- | --- |
-| `.github/workflows/ci.yml` | Checks every pull request and every change on the main branch |
+| `.github/workflows/ci.yml` | Checks every pull request and every change on the main branch. Stores the SNAPSHOT version of the main branch |
 | `.github/workflows/dependency-graph.yml` | Reports the complete list of Maven dependencies to GitHub, only from the main branch |
 | `.github/workflows/release.yml` | Releases a version. The only workflow that knows the namespace and the credentials of Maven Central |
 | `.github/release/` | The scripts that `release.yml` calls, and Maven settings without any value of a credential |
@@ -34,7 +34,8 @@ without a prefix belongs to 003.
   `commit=$(script)`. In `echo "commit=$(script)"` or `export commit=$(script)`, Bash goes on even
   if the script has failed.
 - Outside of `release.yml`, no workflow has a secret, `id-token` or a right to write. The only
-  exception is the right `contents: write` in `dependency-graph.yml`.
+  exceptions are the right `contents: write` in `dependency-graph.yml` and the right
+  `packages: write` of the job `snapshot` in `ci.yml`.
 
 ## The checks (`ci.yml`)
 
@@ -70,8 +71,9 @@ previous one. On the main branch, every commit keeps its own run.
   gives the reason. The job names each example for GitHub Actions as an input of its own, because
   `zizmor` does not find workflows in `docs/examples/` by itself. The job also runs a small rule of
   our own. This rule refuses every right to write, `id-token` and every secret in every file of
-  `.github/workflows/` except `release.yml`. The only exception is `dependency-graph.yml`, which has
-  to look exactly as [below](#the-list-of-dependencies-dependency-graphyml).
+  `.github/workflows/` except `release.yml`. The only exceptions are `dependency-graph.yml`, which
+  has to look exactly as [below](#the-list-of-dependencies-dependency-graphyml), and the job
+  [`snapshot`](#the-snapshot-version-snapshot), whose steps and rights are fixed.
 - The same job checks the POM with the script of [`verify`](#what-verify-requires). If only a
   release found a wrong entry, its number would be lost, because the protected tag exists by then.
 - It also runs the tests of the release scripts, with a throwaway key and local servers.
@@ -79,13 +81,34 @@ previous one. On the main branch, every commit keeps its own run.
 A contributor behind a mirror or a proxy adds `-Dinvoker.mergeUserSettings=true`, so that the sample
 builds use the contributor's own Maven settings.
 
+### The SNAPSHOT version (`snapshot`)
+
+The last job of `ci.yml` stores the version of the main branch on GitHub Packages (002, FR-021).
+It is no check: `All checks passed` does not wait for it, and its failure changes nothing for a
+merge.
+
+- It runs only after a push to `main`, and only if every check has succeeded.
+- Its only right is `packages: write`. The token is the one that GitHub creates for the run, and
+  only the last step has it. There is no secret and no environment.
+- It has no checkout. The check with Java 21 keeps the POM and the three JARs, and the job takes
+  these files from the same run. Maven starts in an empty folder and calls only the goal
+  `deploy-file` of the Maven Deploy Plugin, in a fixed version. So neither the POM nor a plugin or
+  test of the project runs next to the token.
+- It stores nothing if the version has no `-SNAPSHOT`. Unsigned files would otherwise take the
+  number of a release.
+- Directly before the upload, it asks GitHub for the newest commit of `main`, and stores nothing if
+  this is another one. A slow or repeated run can thus not replace a newer version. If the checks of
+  the newest commit fail, the last version that was stored stays the newest one.
+- If the upload fails or gets no answer, the job fails. "Re-run failed jobs" stores the files again
+  under a new time. Maven uses the newest complete set.
+- It has a time limit of 5 minutes.
+
 ## The list of dependencies (`dependency-graph.yml`)
 
 The only trigger is a push to `main`. The only right is `contents: write`, because GitHub accepts
-the list of dependencies with no smaller one. It is the only right to write outside of
-`release.yml`. The workflow has one job with two steps, the checkout and the action, and a time
-limit of 15 minutes. It has no second job, no condition, no variable and no input for the action,
-because each of them could run other code next to this right. A `concurrency` group lets only one
+the list of dependencies with no smaller one. The workflow has one job with two steps, the checkout
+and the action, and a time limit of 15 minutes. It has no second job, no condition, no variable and
+no input for the action, because each of them could run other code next to this right. A `concurrency` group lets only one
 run work at a time, as the rules of `zizmor` ask. GitHub cancels a waiting run when a newer one
 arrives. This is enough, because only the newest list counts.
 
