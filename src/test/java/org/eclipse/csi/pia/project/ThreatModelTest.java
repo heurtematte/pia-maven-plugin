@@ -28,7 +28,7 @@ class ThreatModelTest {
     private static final Path PAGE = Path.of("docs/threat-model.md");
 
     /** The highest number that a threat has ever had. A new threat raises it. */
-    private static final int LAST = 27;
+    private static final int LAST = 28;
 
     /** The numbers of removed threats, such as {@code TM-05}. Nobody uses them again. */
     private static final Set<String> REMOVED = Set.of();
@@ -55,7 +55,7 @@ class ThreatModelTest {
             nothing about the rest       | Nothing known                        | ''                | TM-03: a column is empty
             a number twice               | **TM-07**                            | **TM-06**         | the numbers are not in order
             an unknown threat            | (TM-10, TM-11)                       | (TM-10, TM-91)    | the diagram names the unknown threat TM-91
-            an unknown threat in a range | TM-04 to TM-08                       | TM-26 to TM-29    | the diagram names the unknown threat TM-28
+            an unknown threat in a range | TM-04 to TM-08                       | TM-26 to TM-30    | the diagram names the unknown threat TM-29
             """)
     void noticesTheMistake(String mistake, String right, String wrong, String problem) throws IOException {
         String page = Files.readString(PAGE);
@@ -69,17 +69,17 @@ class ThreatModelTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = ';', textBlock = """
-            no test             ; | **TM-28** Threat | None | By hand | All |   ; TM-28: it names no test
-            not bold            ; | TM-28 Threat | None | By hand | All |       ; this row does not begin with a number such as **TM-01**: | TM-28 Threat
+            no test             ; | **TM-29** Threat | None | By hand | All |   ; TM-29: it names no test
+            not bold            ; | TM-29 Threat | None | By hand | All |       ; this row does not begin with a number such as **TM-01**: | TM-29 Threat
             no number           ; | **Threat** | None | By hand | All |         ; this row does not begin with a number such as **TM-01**: | **Threat**
-            a second blank      ; |  **TM-28** Threat | None | By hand | All |  ; this row does not begin with a number such as **TM-01**: |  **TM-28** Threat
-            a colon             ; | **TM-28**: Threat | None | By hand | All |  ; this row does not begin with a number such as **TM-01**: | **TM-28**: Threat
-            no line in front    ; **TM-28** Threat | None | By hand | All       ; this row does not begin with a number such as **TM-01**: **TM-28** Threat
-            a number too high   ; | **TM-28** Threat | None | `TextTest` | All | ; TM-28: raise the last number in this test
+            a second blank      ; |  **TM-29** Threat | None | By hand | All |  ; this row does not begin with a number such as **TM-01**: |  **TM-29** Threat
+            a colon             ; | **TM-29**: Threat | None | By hand | All |  ; this row does not begin with a number such as **TM-01**: | **TM-29**: Threat
+            no line in front    ; **TM-29** Threat | None | By hand | All       ; this row does not begin with a number such as **TM-01**: **TM-29** Threat
+            a number too high   ; | **TM-29** Threat | None | `TextTest` | All | ; TM-29: raise the last number in this test
             """)
     void noticesTheNewRow(String mistake, String row, String problem) throws IOException {
         String page = Files.readString(PAGE);
-        int end = page.indexOf("\n", page.indexOf("| **TM-27** ")) + 1;
+        int end = page.indexOf("\n", page.indexOf("| **TM-28** ")) + 1;
 
         List<String> problems = problems(page.substring(0, end) + row + "\n" + page.substring(end));
 
@@ -88,7 +88,7 @@ class ThreatModelTest {
 
     /** The first one, one that the diagram names only inside a range, and the last one. */
     @ParameterizedTest
-    @ValueSource(strings = {"TM-01", "TM-15", "TM-27"})
+    @ValueSource(strings = {"TM-01", "TM-15", "TM-28"})
     void noticesAMissingRow(String number) throws IOException {
         String page = Files.readString(PAGE).replaceFirst("(?m)^\\| \\*\\*" + number + "\\*\\* .*\\R", "");
 
