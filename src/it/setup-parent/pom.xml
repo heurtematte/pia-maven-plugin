@@ -1,6 +1,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
-  <!-- Loads the plugin that copies the SBOMs of a staged release. The hook then puts the parent POMs of the samples into
-       their repository, and completes the folders "central" and "other" in setup-repositories. -->
+  <!-- Loads the plugin that copies the SBOMs of a staged release, and the plugins that a deployment offline needs. The
+       hook then puts the parent POMs of the samples into their repository, and completes the folders "central" and
+       "other" in setup-repositories. -->
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.example</groupId>
   <artifactId>setup-parent</artifactId>
