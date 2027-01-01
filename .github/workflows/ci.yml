@@ -28,8 +28,10 @@ defaults:
     shell: bash
 
 jobs:
+  # `mvn verify` for each pair of versions. Two jobs share the work, because the sample builds need most
+  # of the time. PartsOfTheChecksTest makes sure that the two together leave nothing out.
   verify:
-    name: Java ${{ matrix.java }}, Maven ${{ matrix.maven }}
+    name: Java ${{ matrix.version.java }}, Maven ${{ matrix.version.maven }}, part ${{ matrix.part.number }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -40,7 +42,7 @@ jobs:
         # Every supported version of Java, the oldest supported Maven, and the newest version of
         # each supported line of Maven. The checksum is the SHA-512 that the Maven project
         # publishes.
-        include:
+        version:
           - java: 17
             maven: 3.9.0
             maven-sha512: 1ea149f4e48bc7b34d554aef86f948eca7df4e7874e30caf449f3708e4f8487c71a5e5c072a05f17c60406176ebeeaf56b5f895090c7346f8238e2da06cf6ecd
@@ -50,22 +52,31 @@ jobs:
           - java: 25
             maven: 3.10.3
             maven-sha512: 7d3df2acfb4fd2a6e0e2bd19509e336484cc7c205e6c26bdba4cf5656a6513ee64d97e8de0350eb484b8e905c9b4b0058b9a14086293fed788599b593a3c16ff
+        # Each part takes about the same time. Both need the samples setup-*, which prepare files for
+        # the others.
+        part:
+          - number: 1
+            samples: "setup-*,0*,edge-*,fc-*"
+            unit-tests: true
+          - number: 2
+            samples: "s*"
+            unit-tests: false
     steps:
       - name: Check out the source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Java ${{ matrix.java }}
+      - name: Set up Java ${{ matrix.version.java }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: ${{ matrix.java }}
+          java-version: ${{ matrix.version.java }}
 
-      - name: Install Maven ${{ matrix.maven }}
+      - name: Install Maven ${{ matrix.version.maven }}
         env:
-          MAVEN_VERSION: ${{ matrix.maven }}
-          MAVEN_SHA512: ${{ matrix.maven-sha512 }}
+          MAVEN_VERSION: ${{ matrix.version.maven }}
+          MAVEN_SHA512: ${{ matrix.version.maven-sha512 }}
         run: |
           archive="$RUNNER_TEMP/maven.tar.gz"
           curl --fail --silent --show-error --location --retry 3 --output "$archive" \
@@ -74,14 +85,20 @@ jobs:
           tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
 
-      - name: Build and run all checks
-        run: mvn --batch-mode --show-version verify
+      # Part 2 leaves out the unit tests and SpotBugs, which do not depend on the samples.
+      - name: Build and run the checks of this part
+        env:
+          SAMPLES: ${{ matrix.part.samples }}
+          LEAVE_OUT: ${{ !matrix.part.unit-tests }}
+        run: |
+          mvn --batch-mode --show-version verify \
+            "-Dinvoker.test=$SAMPLES" "-DskipTests=$LEAVE_OUT" "-Dspotbugs.skip=$LEAVE_OUT"
 
       - name: Keep the reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports-java-${{ matrix.java }}-maven-${{ matrix.maven }}
+          name: reports-java-${{ matrix.version.java }}-maven-${{ matrix.version.maven }}-part-${{ matrix.part.number }}
           path: |
             target/surefire-reports/
             target/invoker-reports/
@@ -89,12 +106,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # Only one of the combinations keeps them. The last job stores exactly these files.
+      # Only one pair of versions keeps them. Each part has tested the files that it has built itself,
+      # and the last job stores them only if they are the same.
       - name: Keep the files of the SNAPSHOT version
-        if: ${{ github.event_name == 'push' && matrix.java == 21 }}
+        if: ${{ github.event_name == 'push' && matrix.version.java == 21 }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: snapshot
+          name: snapshot-${{ matrix.part.number }}
           path: |
             pom.xml
             target/pia-maven-plugin-*.jar
@@ -113,7 +131,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # The same pair as in release.yml, because the tests of the release run its steps.
+      # The same pair as in release.yml, as in the tests of the release below.
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -139,19 +157,55 @@ jobs:
           advanced-security: false
           strict-collection: true
 
+      # PartsOfTheChecksTest also runs here, because the job with the unit tests cannot notice that it
+      # leaves them out.
       - name: Check them with the rules of the project
         if: ${{ !cancelled() }}
-        run: mvn --batch-mode --show-version test -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest
+        run: |
+          mvn --batch-mode --show-version test \
+            -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest,PartsOfTheChecksTest
 
       - name: Check that the POM decides nothing about a release
         if: ${{ !cancelled() }}
         run: python3 -I .github/release/check-pom.py pom.xml
 
-      # With local servers in place of GitHub, Maven Central and GitHub Packages, and with a throwaway
-      # key. The first case also downloads the plugins of the release from Maven Central.
+  # With local servers in place of GitHub, Maven Central and GitHub Packages, and with a throwaway key.
+  # The cases also download the plugins of the release from Maven Central.
+  release:
+    name: Test of the release, ${{ matrix.cases }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the source
+    strategy:
+      fail-fast: false
+      matrix:
+        # The first letters of the cases. The two jobs take about the same time.
+        cases: [edge s8, fc sec]
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same pair as in release.yml, because the tests run its steps.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Maven
+        env:
+          MAVEN_VERSION: 3.9.16
+          MAVEN_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+        run: bash .github/release/install-maven.sh
+
+      # Without quotation marks, because each word is a name of its own.
       - name: Test the release
-        if: ${{ !cancelled() }}
-        run: bash .github/release/tests/run.sh
+        env:
+          CASES: ${{ matrix.cases }}
+        run: bash .github/release/tests/run.sh $CASES
 
   # The only check that the rule for the main branch requires. Its name stays the same when a
   # version of Java or Maven changes. GitHub counts a skipped check as passed, so this one always
@@ -159,7 +213,7 @@ jobs:
   required:
     name: All checks passed
     if: ${{ always() }}
-    needs: [verify, workflows]
+    needs: [verify, workflows, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -167,7 +221,7 @@ jobs:
       - name: Compare the results of the other jobs
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: test "$RESULTS" = "success success"
+        run: test "$RESULTS" = "success success success"
 
   # For trials, unsigned. Releases come only from release.yml. This job runs no code of the project:
   # it has no checkout, and Maven only stores the files that the checks have built and tested. If it
@@ -202,7 +256,7 @@ jobs:
       - name: Take the files that were tested
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: snapshot
+          pattern: snapshot-*
           path: ${{ runner.temp }}/snapshot
 
       # Maven starts in an empty folder. Otherwise it would read the POM and load its plugins.
@@ -210,7 +264,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          files="$RUNNER_TEMP/snapshot"
+          files="$RUNNER_TEMP/snapshot/snapshot-1"
+          diff --recursive "$files" "$RUNNER_TEMP/snapshot/snapshot-2"
           jar=$(find "$files/target" -name '*-javadoc.jar')
           base="${jar%-javadoc.jar}"
           version="${base##*/pia-maven-plugin-}"

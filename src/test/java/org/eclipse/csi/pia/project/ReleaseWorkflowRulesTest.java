@@ -391,33 +391,48 @@ class ReleaseWorkflowRulesTest {
     void theReleaseUsesAPairThatTheChecksUseToo() throws IOException {
         Map<String, Object> jobs = map(Yaml.parse(Files.readString(Path.of(".github/workflows/ci.yml"))), "jobs");
         Object release = Yaml.parse(text).get("env");
-        List<?> pairs = list(map(map(jobs.get("verify"), "strategy"), "matrix"), "include");
+        List<?> pairs = list(map(map(jobs.get("verify"), "strategy"), "matrix"), "version");
 
         assertTrue(pairs.contains(Map.of(
                 "java", "21",
                 "maven", value(release, "MAVEN_VERSION"),
                 "maven-sha512", value(release, "MAVEN_SHA512"))));
-        Object install = list(jobs.get("workflows"), "steps").stream()
-                .filter(step -> value(step, "name").equals("Install Maven"))
-                .findFirst()
-                .orElseThrow();
-        assertEquals(
-                Map.of(
-                        "MAVEN_VERSION", value(release, "MAVEN_VERSION"),
-                        "MAVEN_SHA512", value(release, "MAVEN_SHA512")),
-                value(install, "env"));
+        for (String job : List.of("workflows", "release")) {
+            Object install = list(jobs.get(job), "steps").stream()
+                    .filter(step -> value(step, "name").equals("Install Maven"))
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    Map.of(
+                            "MAVEN_VERSION", value(release, "MAVEN_VERSION"),
+                            "MAVEN_SHA512", value(release, "MAVEN_SHA512")),
+                    value(install, "env"));
+        }
     }
 
     /** Without these two commands, nobody would notice a mistake in the release before the first one. */
     @Test
     void theChecksTestTheReleaseToo() throws IOException {
         Map<String, Object> jobs = map(Yaml.parse(Files.readString(Path.of(".github/workflows/ci.yml"))), "jobs");
-        List<Object> commands = list(jobs.get("workflows"), "steps").stream()
+        List<Object> commands = Stream.of("workflows", "release")
+                .flatMap(job -> list(jobs.get(job), "steps").stream())
                 .map(step -> value(step, "run"))
                 .toList();
 
         assertTrue(commands.contains("python3 -I .github/release/check-pom.py pom.xml"));
-        assertTrue(commands.contains("bash .github/release/tests/run.sh"));
+        assertTrue(commands.contains("bash .github/release/tests/run.sh $CASES"));
+    }
+
+    /** SEC-051: the job with the unit tests cannot notice that it leaves them out. So another job runs these rules. */
+    @Test
+    void aJobWithoutTheUnitTestsChecksTheRules() throws IOException {
+        Map<String, Object> jobs = map(Yaml.parse(Files.readString(Path.of(".github/workflows/ci.yml"))), "jobs");
+
+        assertTrue(list(jobs.get("workflows"), "steps").stream()
+                .map(step -> value(step, "run").toString().strip())
+                .anyMatch("""
+                        mvn --batch-mode --show-version test \\
+                          -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest,PartsOfTheChecksTest"""::equals));
     }
 
     // ---- Wrong versions of the file ----

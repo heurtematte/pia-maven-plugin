@@ -17,6 +17,7 @@ review reads this file first. Every review adds a row to the first table.
 | .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phases-7-9.md | branch | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
 | .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-phase-10.md | branch | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
 | .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-audit.md | audit | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
+| .specify/extensions/security-review/docs/security-reviews/2027-01-01-ci-faster-checks.md | branch | 2027-01-01 | LOW | C:0 H:0 M:0 L:1 | A03 |
 
 ## Lessons
 

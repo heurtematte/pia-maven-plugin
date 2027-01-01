@@ -45,16 +45,22 @@ previous one. On the main branch, every commit keeps its own run.
 
 | Name of the check | What it does | Time limit |
 | --- | --- | --- |
-| `Java 17, Maven 3.9.0` | `mvn --batch-mode --show-version verify` | 15 minutes |
-| `Java 21, Maven 3.9.16` | The same | 15 minutes |
-| `Java 25, Maven 3.10.3` | The same | 15 minutes |
-| `Workflow files` | Checks the workflows, the examples for GitHub Actions, `dependabot.yml` and the release scripts | 15 minutes |
+| `Java 17, Maven 3.9.0, part 1` and `part 2` | `mvn --batch-mode --show-version verify`, divided into two jobs | 15 minutes |
+| `Java 21, Maven 3.9.16, part 1` and `part 2` | The same | 15 minutes |
+| `Java 25, Maven 3.10.3, part 1` and `part 2` | The same | 15 minutes |
+| `Workflow files` | Checks the workflows, the examples for GitHub Actions, `dependabot.yml` and the POM | 15 minutes |
+| `Test of the release, edge s8` and `fc sec` | Runs the tests of the release scripts, divided into two jobs | 15 minutes |
 | `All checks passed` | Succeeds only if every other job has succeeded | 5 minutes |
 
 - `All checks passed` is the only check that the branch rule requires. Its name stays the same when
   a version of Java or Maven changes. It always runs and compares the list of results exactly,
   because GitHub counts a skipped check as passed.
 - One failed combination does not stop the others.
+- Part 1 runs the unit tests, SpotBugs and some of the sample builds. Part 2 runs the other sample
+  builds. A test compares the two lists with the folders in `src/it/`, and the names in the jobs for
+  the release with its cases. Each sample and each case has to belong to exactly one job, apart from
+  the samples `setup-*`, which both parts need. This test also runs in `Workflow files`, because
+  part 1 cannot notice that it leaves out the unit tests.
 - Maven comes from Maven Central in exactly this version. The workflow contains its SHA-512 and
   compares it.
 - `mvn verify` contains everything that a contributor can run at home (002, FR-008): unit tests,
@@ -76,7 +82,7 @@ previous one. On the main branch, every commit keeps its own run.
   [`snapshot`](#the-snapshot-version-snapshot), whose steps and rights are fixed.
 - The same job checks the POM with the script of [`verify`](#what-verify-requires). If only a
   release found a wrong entry, its number would be lost, because the protected tag exists by then.
-- It also runs the tests of the release scripts, with a throwaway key and local servers.
+- The tests of the release scripts use a throwaway key and local servers.
 
 A contributor behind a mirror or a proxy adds `-Dinvoker.mergeUserSettings=true`, so that the sample
 builds use the contributor's own Maven settings.
@@ -90,10 +96,11 @@ merge.
 - It runs only after a push to `main`, and only if every check has succeeded.
 - Its only right is `packages: write`. The token is the one that GitHub creates for the run, and
   only the last step has it. There is no secret and no environment.
-- It has no checkout. The check with Java 21 keeps the POM and the three JARs, and the job takes
-  these files from the same run. Maven starts in an empty folder and calls only the goal
-  `deploy-file` of the Maven Deploy Plugin, in a fixed version. So neither the POM nor a plugin or
-  test of the project runs next to the token.
+- It has no checkout. Both parts of the check with Java 21 keep the POM and the three JARs that they
+  have built and tested, and the job takes these files from the same run. It stops if a file of one
+  part differs from that of the other, or is missing. Maven starts in an empty folder and calls only
+  the goal `deploy-file` of the Maven Deploy Plugin, in a fixed version. So neither the POM nor a
+  plugin or test of the project runs next to the token.
 - It stores nothing if the version has no `-SNAPSHOT`. Unsigned files would otherwise take the
   number of a release.
 - Directly before the upload, it asks GitHub for the newest commit of `main`, and stores nothing if
@@ -108,9 +115,9 @@ merge.
 The only trigger is a push to `main`. The only right is `contents: write`, because GitHub accepts
 the list of dependencies with no smaller one. The workflow has one job with two steps, the checkout
 and the action, and a time limit of 15 minutes. It has no second job, no condition, no variable and
-no input for the action, because each of them could run other code next to this right. A `concurrency` group lets only one
-run work at a time, as the rules of `zizmor` ask. GitHub cancels a waiting run when a newer one
-arrives. This is enough, because only the newest list counts.
+no input for the action, because each of them could run other code next to this right. A
+`concurrency` group lets only one run work at a time, as the rules of `zizmor` ask. GitHub cancels a
+waiting run when a newer one arrives. This is enough, because only the newest list counts.
 
 The action `advanced-security/maven-dependency-submission-action` starts Maven and the plugin
 `depgraph-maven-plugin`, and passes the token with this right on to them. A compromised version of
