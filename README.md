@@ -63,6 +63,8 @@ The only goal is `publish-sbom`. In a CI job that can get an identity token, cal
   [any other platform](docs/other-platforms.md)
 - [docs/troubleshooting.md](docs/troubleshooting.md): what a message means and what to do
 - [docs/security.md](docs/security.md): who can reach the identity token, and how to protect it
+- [docs/threat-model.md](docs/threat-model.md): what can be attacked, what protects it, and what is
+  left
 - [docs/architecture.md](docs/architecture.md): how a publication works, in diagrams, and how the
   plugin is divided
 
