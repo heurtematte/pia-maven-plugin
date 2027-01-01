@@ -56,7 +56,7 @@
     <version.maven>3.9.0</version.maven>
     <version.plugin-tools>3.16.0</version.plugin-tools>
     <version.jackson>3.3.1</version.jackson>
-    <version.junit>5.14.5</version.junit>
+    <version.junit>6.1.3</version.junit>
     <version.cyclonedx-core-java>13.5.0</version.cyclonedx-core-java>
 
     <!-- Plugins that only the sample builds in src/it/ use. -->
