@@ -59,7 +59,8 @@ previous one. On the main branch, every commit keeps its own run.
 - Part 1 runs the unit tests, SpotBugs and some of the sample builds. Part 2 runs the other sample
   builds. A test compares the two lists with the folders in `src/it/`, and the names in the jobs for
   the release with its cases. Each sample and each case has to belong to exactly one job, apart from
-  the samples `setup-*`, which both parts need.
+  the samples `setup-*`, which both parts need. This test also runs in `Workflow files`, because
+  part 1 cannot notice that it leaves out the unit tests.
 - Maven comes from Maven Central in exactly this version. The workflow contains its SHA-512 and
   compares it.
 - `mvn verify` contains everything that a contributor can run at home (002, FR-008): unit tests,

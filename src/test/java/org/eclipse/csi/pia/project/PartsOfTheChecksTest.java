@@ -78,6 +78,12 @@ class PartsOfTheChecksTest {
             'cases: [edge s8,'   | 'cases: [edge s8 fc-05,' | fc-05-not-merged runs in 2 parts
             '        part:\n'    | '        exclude: [a]\n        part:\n' | the matrix leaves something out
             '- number: 2\n'      | '- number: 1\n'            | the parts are not numbered
+            'LEAVE_OUT: ${{ !matrix.part.unit-tests }}' | 'LEAVE_OUT: true' | the step does not run what its part names
+            'SAMPLES: ${{ matrix.part.samples }}' | 'SAMPLES: edge-*' | the step does not run what its part names
+            '"-DskipTests=$LEAVE_OUT"' | -DskipTests              | the step does not run what its part names
+            '"-Dspotbugs.skip=$LEAVE_OUT"' | -Dspotbugs.skip      | the step does not run what its part names
+            '"-Dinvoker.test=$SAMPLES"' | -Dinvoker.skip          | the step does not run what its part names
+            '        env:\n          SAMPLES' | '        if: false\n        env:\n          SAMPLES' | the step does not run what its part names
             """)
     void noticesWhatNoJobRuns(String right, String wrong, String problem) {
         List<String> problems = problems(WorkflowRulesTest.harm(checks, right, wrong), samples, cases);
@@ -104,6 +110,10 @@ class PartsOfTheChecksTest {
                 .toList()
                 .equals(List.of("false", "true"))) {
             problems.add("the unit tests do not run in exactly one part");
+        }
+        // The values above have an effect only if this step uses them.
+        if (list(jobs.get("verify"), "steps").stream().noneMatch(PartsOfTheChecksTest::runsItsPart)) {
+            problems.add("the step does not run what its part names");
         }
         List<List<String>> patterns = parts.stream()
                 .map(part -> List.of(value(part, "samples").toString().split(",")))
@@ -135,6 +145,19 @@ class PartsOfTheChecksTest {
             }
         }
         return problems;
+    }
+
+    /** SEC-051: the step has exactly these entries, and therefore no condition either. */
+    private static boolean runsItsPart(Object step) {
+        return step instanceof Map<?, ?> entries
+                && entries.keySet().equals(Set.of("name", "env", "run"))
+                && map(step, "env")
+                        .equals(Map.of(
+                                "SAMPLES", "${{ matrix.part.samples }}",
+                                "LEAVE_OUT", "${{ !matrix.part.unit-tests }}"))
+                && value(step, "run").toString().strip().equals("""
+                        mvn --batch-mode --show-version verify \\
+                          "-Dinvoker.test=$SAMPLES" "-DskipTests=$LEAVE_OUT" "-Dspotbugs.skip=$LEAVE_OUT\"""");
     }
 
     /** As the Invoker Plugin reads a pattern. */

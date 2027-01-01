@@ -157,9 +157,13 @@ jobs:
           advanced-security: false
           strict-collection: true
 
+      # PartsOfTheChecksTest also runs here, because the job with the unit tests cannot notice that it
+      # leaves them out.
       - name: Check them with the rules of the project
         if: ${{ !cancelled() }}
-        run: mvn --batch-mode --show-version test -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest
+        run: |
+          mvn --batch-mode --show-version test \
+            -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest,PartsOfTheChecksTest
 
       - name: Check that the POM decides nothing about a release
         if: ${{ !cancelled() }}

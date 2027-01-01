@@ -423,6 +423,18 @@ class ReleaseWorkflowRulesTest {
         assertTrue(commands.contains("bash .github/release/tests/run.sh $CASES"));
     }
 
+    /** SEC-051: the job with the unit tests cannot notice that it leaves them out. So another job runs these rules. */
+    @Test
+    void aJobWithoutTheUnitTestsChecksTheRules() throws IOException {
+        Map<String, Object> jobs = map(Yaml.parse(Files.readString(Path.of(".github/workflows/ci.yml"))), "jobs");
+
+        assertTrue(list(jobs.get("workflows"), "steps").stream()
+                .map(step -> value(step, "run").toString().strip())
+                .anyMatch("""
+                        mvn --batch-mode --show-version test \\
+                          -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest,PartsOfTheChecksTest"""::equals));
+    }
+
     // ---- Wrong versions of the file ----
 
     @ParameterizedTest(name = "{0} -> {1}")
