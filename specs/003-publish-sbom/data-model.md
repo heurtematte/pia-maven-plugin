@@ -37,7 +37,7 @@ it translates them into this model.
 | `INHERITED` | Another POM, an active profile of `settings.xml`, or a place that Maven does not name although it names that of the `artifactId`. The plugin looks in `settings.xml` first, because Maven can name the line of a POM for a value from there |
 | `UNKNOWN` | Neither the value nor the `artifactId` of the project has a place in Maven's model |
 | `ENVIRONMENT` | `PIA_ENDPOINT` or `PIA_AUDIENCE` |
-| `DEFAULT` | The default of the plugin |
+| `DEFAULT` | The default of the plugin. For an audience that nobody has set, the host of the address |
 
 Rules:
 
@@ -77,9 +77,9 @@ Rules:
 - For a skipped project, the plugin looks at no other option (FR-004).
 - The other rules, for incomplete values, unknown names, the list and the connection settings, apply
   as soon as one project of the build takes part. They then apply to every project in which the goal
-  runs and which is not skipped, also to one that is not enabled. A missing address or audience,
-  however, is a problem only for the projects that take part and select an SBOM or, if there is
-  none, for all that take part.
+  runs and which is not skipped, also to one that is not enabled. A missing address, however, is a
+  problem only for the projects that take part and select an SBOM or, if there is none, for all that
+  take part.
 
 ## Project settings
 
@@ -160,7 +160,7 @@ Rules:
 | Field | Rules |
 | --- | --- |
 | `endpoint` | Required. POM first, then `PIA_ENDPOINT`. HTTPS. HTTP only for a loopback address and with `allowHttpOnLoopback`. A usable host name and port. No user name, password, query or fragment. Must not contain the path of the upload service (FR-007) |
-| `audience` | Required. POM first, then `PIA_AUDIENCE` |
+| `audience` | POM first, then `PIA_AUDIENCE`, then the host of a valid `endpoint` in lower case, without the port and a dot at the end |
 | `tokenSource` | How the token is obtained, see [contracts/identity-token.md](contracts/identity-token.md) |
 | `connectTimeoutSeconds`, `answerTimeoutSeconds` | Whole numbers greater than 0 |
 | `allowHttpOnLoopback` | On/off option, only for tests |

@@ -20,7 +20,8 @@ need:
   Jenkins,
 - its products. The name of a product is the artifactId of your project, unless you set another one.
 
-They tell you the address of the installation and its audience.
+They tell you the address of the installation and its audience. You need to set the audience only if
+it is another text than the host of the address.
 
 ## A first publication
 

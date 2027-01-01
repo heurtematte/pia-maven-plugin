@@ -96,19 +96,83 @@ class ConnectionSettingsTest {
     }
 
     @Test
-    void saysWhoCanSupplyAMissingAddressOrAudience() {
+    void saysWhoCanSupplyAMissingAddress() {
         ConnectionSettings nothing = connection(byDefault("endpoint", ""), byDefault("audience", ""));
 
         assertEquals(List.of(), nothing.problems().toList());
         List<Problem> missing = nothing.missing().toList();
-        assertEquals(
-                List.of("Option endpoint", "Option audience"),
-                missing.stream().map(Problem::subject).toList());
+        assertEquals(1, missing.size(), missing::toString);
+        assertEquals("Option endpoint", missing.get(0).subject());
         assertTrue(missing.get(0).correction().contains("<endpoint>"));
         assertTrue(missing.get(0).correction().contains("PIA_ENDPOINT"));
-        assertTrue(missing.get(1).correction().contains("<audience>"));
-        assertTrue(missing.get(1).correction().contains("PIA_AUDIENCE"));
         assertEquals(List.of(), connection().missing().toList());
+    }
+
+    // The audience that nobody has set (FR-006)
+
+    @ParameterizedTest
+    @CsvSource({
+        "https://pia.example.org,                     pia.example.org",
+        "https://PIA.Example.ORG:8443/security/pia/,  pia.example.org",
+        "https://pia.example.org.,                    pia.example.org",
+        "https://xn--bcher-kva.example,               xn--bcher-kva.example",
+        "https://192.0.2.1:8443,                      192.0.2.1",
+        "https://[2001:DB8::7]:8443/,                 [2001:db8::7]"
+    })
+    void takesTheHostOfTheAddressAsTheAudience(String address, String host) {
+        ConnectionSettings settings = connection(own("endpoint", address), byDefault("audience", ""));
+
+        assertEquals(
+                new OptionValue("audience", host, Origin.DEFAULT, "host of the endpoint", Gap.NONE),
+                settings.audience());
+        assertTrue(settings.audienceFromAddress());
+        assertEquals(List.of(), settings.problems().toList());
+        assertEquals(List.of(), settings.missing().toList());
+    }
+
+    @Test
+    void keepsAnAudienceThatIsSet() {
+        for (Origin origin : List.of(Origin.OWN_POM, Origin.INHERITED, Origin.UNKNOWN, Origin.ENVIRONMENT)) {
+            OptionValue audience = value("audience", "urn:example:pia", origin);
+
+            assertEquals(audience, connection(audience).audience());
+            assertFalse(connection(audience).audienceFromAddress());
+        }
+    }
+
+    /** The address is the mistake. Nothing is taken from it, and there is no second message. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "http://pia.example.org",
+                "https://user:hunter2@pia.example.org",
+                "https://pia.example.org/v1/upload/sbom",
+                "https://pia_test.example.org",
+                "not an address"
+            })
+    void takesNothingFromAnAddressThatCannotBeUsed(String address) {
+        ConnectionSettings settings = connection(own("endpoint", address), byDefault("audience", ""));
+
+        assertEquals("Option endpoint", only(settings).subject());
+        assertEquals("", settings.audience().value());
+        assertFalse(settings.audienceFromAddress());
+        assertEquals(List.of(), settings.missing().toList());
+    }
+
+    @Test
+    void takesNothingFromTheAddressIfTheAudienceIsIncomplete() {
+        for (Gap gap : List.of(Gap.EMPTY, Gap.UNDEFINED, Gap.HIDDEN)) {
+            ConnectionSettings settings = connection(incomplete("audience", Origin.OWN_POM, gap));
+
+            Problem problem = only(settings);
+            assertEquals("Option audience", problem.subject());
+            assertEquals(
+                    gap != Gap.HIDDEN,
+                    problem.correction()
+                            .contains("does not use the environment variable or the host of the address instead"),
+                    problem::correction);
+            assertEquals("", settings.audience().value());
+        }
     }
 
     /** An option that is there but empty is no missing one, and appears once. */
@@ -230,5 +294,48 @@ class ConnectionSettingsTest {
                 List.of(),
                 ConnectionSettings.differences(List.of(new Settings(folder).build(), inherited))
                         .toList());
+    }
+
+    private static List<String> differences(ProjectSettings... projects) {
+        return ConnectionSettings.differences(List.of(projects))
+                .map(Problem::subject)
+                .toList();
+    }
+
+    @Test
+    void comparesAnAudienceFromTheAddressByItsValue() {
+        Path folder = Path.of("my-product");
+        ProjectSettings derived =
+                new Settings(folder).connection(byDefault("audience", "")).build();
+        ProjectSettings same = new Settings(folder).build();
+        ProjectSettings other =
+                new Settings(folder).connection(own("audience", "other")).build();
+
+        assertEquals(List.of(), differences(derived, same));
+        assertEquals(List.of("Option audience"), differences(derived, other));
+        assertTrue(ConnectionSettings.differences(List.of(derived, other))
+                .findFirst()
+                .orElseThrow()
+                .what()
+                .contains("(host of the endpoint)"));
+    }
+
+    /** The audience differs only because the address does. */
+    @Test
+    void reportsAnotherAddressOnlyOnce() {
+        Path folder = Path.of("my-product");
+        OptionValue none = byDefault("audience", "");
+        ProjectSettings first = new Settings(folder).connection(none).build();
+        ProjectSettings second = new Settings(folder)
+                .connection(own("endpoint", "https://other.example.org"), none)
+                .build();
+        ProjectSettings complete = new Settings(folder).build();
+        ProjectSettings wrong = new Settings(folder)
+                .connection(incomplete("endpoint", Origin.OWN_POM, Gap.EMPTY), none)
+                .build();
+
+        assertEquals(List.of("Option endpoint"), differences(first, second));
+        assertEquals(List.of("Option endpoint"), differences(complete, second));
+        assertEquals(List.of(), differences(complete, wrong));
     }
 }

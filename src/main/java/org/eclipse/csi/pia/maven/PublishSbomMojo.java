@@ -38,7 +38,8 @@ public class PublishSbomMojo extends AbstractMojo {
 
     /**
      * Audience of the identity token, exactly as the PIA installation expects it. If no POM sets it, the environment
-     * variable {@code PIA_AUDIENCE} counts. The command line cannot set it.
+     * variable {@code PIA_AUDIENCE} counts, and without this variable the host of the endpoint, such as
+     * {@code pia.example.org}. The command line cannot set it.
      */
     @Parameter
     private String audience;

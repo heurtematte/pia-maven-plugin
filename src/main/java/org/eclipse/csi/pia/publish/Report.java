@@ -194,7 +194,7 @@ final class Report {
 
     /** Every fact that is known about a call. None of several possible causes is presented as the right one. */
     static List<String> notAccepted(
-            String step, SelectedSbom sbom, Outcome outcome, String endpoint, List<SelectedSbom> sboms) {
+            String step, SelectedSbom sbom, Outcome outcome, ConnectionSettings settings, List<SelectedSbom> sboms) {
         List<String> facts = new ArrayList<>();
         boolean answered = outcome.failure().isEmpty();
         facts.add("Category: " + outcome.category() + ". "
@@ -210,7 +210,7 @@ final class Report {
         if (outcome.category() == Outcome.Category.AUTHENTICATION_OR_AUTHORIZATION) {
             facts.add("Possible causes:");
             facts.add("  - the token is invalid or has expired;");
-            facts.add("  - the installation does not expect the audience of the token;");
+            facts.add("  - the installation does not expect the audience " + unexpectedAudience(settings) + ";");
             facts.add("  - it does not accept the platform, the instance, the repository, the project or the event;");
             facts.add("  - PIA cannot reach the token service;");
             facts.add("  - no product is registered under exactly the name "
@@ -226,9 +226,20 @@ final class Report {
         if (outcome.result() == Outcome.Result.UNKNOWN) {
             facts.add(MAY_HAVE_BEEN_STORED);
         }
-        facts.add(outcome.serverMayHaveToken() ? received(endpoint) : "No server has received the token.");
+        facts.add(
+                outcome.serverMayHaveToken()
+                        ? received(settings.endpoint().value())
+                        : "No server has received the token.");
         facts.add("What to do next: " + correction(outcome));
         return failed(step, sbom, facts, sboms);
+    }
+
+    private static String unexpectedAudience(ConnectionSettings settings) {
+        return settings.audienceFromAddress()
+                ? Text.name(settings.audience().value())
+                        + ". It is the host of the address, because no audience is set."
+                        + " If PIA expects another one, set <audience> or PIA_AUDIENCE"
+                : "of the token";
     }
 
     private static void answer(Outcome outcome, List<String> facts) {

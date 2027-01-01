@@ -126,7 +126,10 @@ class OptionsTest {
                 "environment variable PIA_ENDPOINT",
                 read().connection().endpoint());
         assertValue(
-                "", Origin.DEFAULT, "default of the plugin", read().connection().audience());
+                "pia.example.org",
+                Origin.DEFAULT,
+                "host of the endpoint",
+                read().connection().audience());
         assertFalse(read().skip().isOn());
         assertValue("", Origin.DEFAULT, "default of the plugin", read().productName());
     }

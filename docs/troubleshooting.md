@@ -54,7 +54,8 @@ one it was. Often the explanation of the server helps. Check them in this order:
 1. **The product name.** It has to be registered for your project under exactly this name. The
    message shows the name that was sent.
 2. **The repository or the Jenkins instance.** It has to be registered for your project.
-3. **The audience.** It has to be the one that the installation expects.
+3. **The audience.** It has to be the one that the installation expects. If nobody has set one, the
+   plugin uses the host of the address. Set the option `audience` if PIA expects another one.
 4. **The event** that has started the job, see below.
 5. **The platform and the instance.** The installation decides which ones it accepts.
 6. **The time.** On many platforms, a token is valid only for a few minutes. Obtain it in the
@@ -105,7 +106,7 @@ missing. An SBOM after the words `Sending SBOM` without a result then counts as 
 | "it answers with a redirect, which the plugin has not followed" or "it has sent no token" | Check the proxy. Otherwise, tell the operators of the CI platform |
 | "the value is longer than 64 KiB, so it is not a token" or "the value is not a token" | The variable or the file has to hold the token alone, without quotes, `Bearer` or JSON around it |
 | "the token is encrypted, and PIA cannot read it" or "the token is not signed" | Use the signed identity token of the platform |
-| "the token names no audience" or "the token names another audience" | Set the audience of PIA where the token is created, or correct the option `audience` |
+| "the token names no audience" or "the token names another audience" | Set the audience of PIA where the token is created, or set the option `audience` to the one that PIA expects. Without the option, the plugin expects the host of the address |
 
 The page of each platform shows the complete job: [GitHub Actions](github-actions.md),
 [GitLab CI](gitlab-ci.md), [Jenkins](jenkins.md) and [any other platform](other-platforms.md).

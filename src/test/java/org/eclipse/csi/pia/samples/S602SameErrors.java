@@ -21,7 +21,7 @@ public final class S602SameErrors extends Sample {
 
     private static final Map<String, String> EXPECTED = Map.of(
             "values", "found 3 problems",
-            "address", "found 2 problems",
+            "address", "Option endpoint: it is not set.",
             "files", "found 4 problems",
             "nothing-selected", "no project of this build selects an SBOM",
             "twice", "this is the same file",

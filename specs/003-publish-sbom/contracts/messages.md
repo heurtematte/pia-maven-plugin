@@ -129,10 +129,10 @@ has ignored, and the warnings about unknown names, because either can be the cau
 | Problem | Additional facts |
 | --- | --- |
 | Direct call, and no POM of the build names the plugin | How to configure the plugin in a POM |
-| Address or audience missing | The option and the environment variable that can supply it |
+| Address missing | The option and the environment variable that can supply it |
 | Address that cannot be used | What is wrong with it. A user name or a password in it is never repeated |
 | Address that contains the path of the service | The address to use |
-| Option without a value, or with an undefined property | The place. That the plugin uses neither the environment variable nor the default instead. For an on/off option, also the valid values |
+| Option without a value, or with an undefined property | The place. That the plugin uses neither the environment variable, the host of the address nor the default instead. For an on/off option, also the valid values |
 | On/off option with another value | The valid values. For `snapshots`: the option `skipSnapshots` |
 | Unknown element in a project in which the goal runs, or unknown property on the command line that starts with `pia.` | The known names. For `pia.enabled` and the like, where this option can be set instead |
 | Text directly inside `<sboms>` or `<sbom>`, or an element twice in one `<sbom>` | To write the path into `<file>`, and one `<sbom>` for each file |

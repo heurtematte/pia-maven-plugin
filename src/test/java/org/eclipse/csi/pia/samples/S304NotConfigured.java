@@ -15,7 +15,7 @@ public final class S304NotConfigured extends Sample {
                 "No SBOM was sent. The plugin found 1 problem before it obtained a token:",
                 "no POM of this build configures the plugin",
                 "<endpoint>",
-                "<audience>",
                 "<pluginManagement>");
+        saysNot("<audience>"); // The host of the address is enough, see FR-006.
     }
 }

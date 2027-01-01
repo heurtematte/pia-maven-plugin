@@ -173,7 +173,7 @@ public final class Publication {
                     "Plugin",
                     "",
                     "the goal was called directly, but no POM of this build configures the plugin",
-                    "Add org.eclipse.csi:pia-maven-plugin with its version, <endpoint> and <audience> to <plugins> or"
+                    "Add org.eclipse.csi:pia-maven-plugin with its version and <endpoint> to <plugins> or"
                             + " <pluginManagement> of the project or of a parent POM."))));
         } else {
             state = State.NOTHING_TO_DO;
@@ -281,7 +281,7 @@ public final class Publication {
             sbom.forgetContent();
             if (answer.result() != Outcome.Result.ACCEPTED) {
                 stopAt(sbom, stateAfter(answer), all);
-                throw new PublicationFailure(Report.notAccepted(step, sbom, answer, endpoint, all));
+                throw new PublicationFailure(Report.notAccepted(step, sbom, answer, connection, all));
             }
             sbom.state(SelectedSbom.State.ACCEPTED);
             Report.accepted(sbom, answer).forEach(console::info);

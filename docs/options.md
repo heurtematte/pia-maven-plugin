@@ -12,7 +12,7 @@ command line.
 | Option | On the command line | Default |
 | --- | --- | --- |
 | [`endpoint`](#endpoint-and-audience) | only in a POM | none, required |
-| [`audience`](#endpoint-and-audience) | only in a POM | none, required |
+| [`audience`](#endpoint-and-audience) | only in a POM | none. Without it, the host of `endpoint` is used |
 | [`enabled`](#enabled) | only in a POM | `false` |
 | [`skip`](#skip) | `-Dpia.skip` | `false` |
 | [`skipSnapshots`](#skipsnapshots) | `-Dpia.skipSnapshots` | `false` |
@@ -31,7 +31,7 @@ These environment variables also have an effect. One that is set but empty count
 | Variable | Meaning |
 | --- | --- |
 | `PIA_ENDPOINT` | The address, if no POM sets `endpoint` |
-| `PIA_AUDIENCE` | The audience, if no POM sets `audience` |
+| `PIA_AUDIENCE` | The audience, if no POM sets `audience`. An empty variable counts as not set |
 | `PIA_ID_TOKEN` | The identity token, if `tokenSource` is not set and the CI platform offers no token request |
 | `ACTIONS_ID_TOKEN_REQUEST_URL` | Set by the CI platform for a token request. Do not set it yourself |
 | `ACTIONS_ID_TOKEN_REQUEST_TOKEN` | Set by the CI platform for a token request. Do not set it yourself |
@@ -87,6 +87,11 @@ an identity token. The administrators of the installation tell you both.
 <endpoint>https://pia.example.org</endpoint>
 <audience>pia.example.org</audience>
 ```
+
+If neither a POM nor `PIA_AUDIENCE` sets the audience, the plugin uses the host of the address in
+lower case, here `pia.example.org`. Leave it out if the installation expects exactly this text. The
+plugin shows the audience and its origin before it obtains a token. If the CI platform or another
+step creates the token, such as on GitLab CI and Jenkins, the audience also has to be set there.
 
 The address begins with `https://` and can contain a path. It contains no user name, no password, no
 query, and not the path of a service such as `/v1/upload/sbom`, because the plugin adds this path.

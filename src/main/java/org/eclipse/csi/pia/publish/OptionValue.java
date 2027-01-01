@@ -101,7 +101,8 @@ public record OptionValue(String name, String value, Origin origin, String place
      */
     public Problem incomplete() {
         String instead = switch (name) {
-            case "endpoint", "audience" -> " The plugin does not use the environment variable instead.";
+            case "endpoint" -> " The plugin does not use the environment variable instead.";
+            case "audience" -> " The plugin does not use the environment variable or the host of the address instead.";
             case "file" -> "";
             default -> " The plugin does not use the default instead.";
         };
