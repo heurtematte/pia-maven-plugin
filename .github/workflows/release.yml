@@ -49,7 +49,7 @@ env:
   MAINTAINER_ROLES: admin maintain
   # The commit after which the list of commits without an approved pull request begins. Only the
   # first release needs it. docs/release.md explains the choice.
-  HISTORY_BEGINS: ""
+  HISTORY_BEGINS: c30dd35de7d54b4b78abb1e23391bc0b84eac7de
   # The name under which Maven Central knows the namespace.
   CENTRAL_NAMESPACE: org.eclipse.csi
   # One of the pairs in ci.yml, together with Java 21. The checksum is the SHA-512 that the Maven

@@ -192,6 +192,8 @@ class Run:
                 stdout=file, check=True,
             )
         self.workflow = read_yaml(self.workflow_file)
+        # This setting names a commit of the real repository, which the repository of a case does not have.
+        self.workflow["env"]["HISTORY_BEGINS"] = ""
         self.workflow["env"].update(pair.split("=", 1) for pair in options.env)
         self.steps_of_jobs = []
 

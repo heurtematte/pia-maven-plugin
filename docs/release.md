@@ -98,6 +98,13 @@ repository, because the new one does not know the old pull requests.
 
 From the second release on, the list begins after the last one, and nobody needs this setting.
 
+Nobody had to approve the files of `main` at this commit. Another maintainer therefore reads all of
+them before the code that handles the token comes to `main`, and adds the date and a name here:
+
+| Last commit before the rules | Read by another maintainer, date and name |
+| --- | --- |
+| `c30dd35de7d54b4b78abb1e23391bc0b84eac7de` | |
+
 ## If a run stops
 
 Each step ends in one of three ways:
