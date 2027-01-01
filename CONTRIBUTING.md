@@ -54,6 +54,10 @@ folders prepare files that other samples need:
 mvn verify -DskipTests -Dinvoker.test='setup-*,edge-*'
 ```
 
+In the checks of a pull request, two jobs share the sample builds. If the name of a new folder
+begins in another way than those of the existing ones, add it to one of the two lists in
+[ci.yml](.github/workflows/ci.yml). A test fails as long as it belongs to none.
+
 ### Test the release
 
 The scripts in `.github/release/` publish a version. If you change one of them, `release.yml` or the
@@ -70,8 +74,9 @@ publish nothing, and use neither your keys nor your login at GitHub.
 
 | Check | What it does |
 | --- | --- |
-| `Java …, Maven …` | `mvn verify` with this pair of versions |
-| `Workflow files` | Checks the workflows, the settings of Dependabot and the release |
+| `Java …, Maven …, part …` | `mvn verify` with this pair of versions. Two jobs share the work |
+| `Workflow files` | Checks the workflows, the settings of Dependabot and the POM |
+| `Test of the release, …` | Runs the tests of the release. Two jobs share them |
 | `All checks passed` | Succeeds only if every other check has succeeded |
 
 GitHub keeps the reports and the logs of the sample builds for 30 days. You find them on the page of

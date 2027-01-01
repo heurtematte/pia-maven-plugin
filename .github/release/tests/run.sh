@@ -113,12 +113,8 @@ done <"$TEST_SHARED/template/secrets"
 
 # ---- The cases -----------------------------------------------------------------------------------
 
-# The first case runs alone, so that Maven downloads each plugin only once.
 failed=0
-bash "$TESTS/run.sh" --case "${cases[0]}" || failed=1
-if [ ${#cases[@]} -gt 1 ]; then
-  printf '%s\0' "${cases[@]:1}" |
-    xargs --null --max-args=1 --max-procs="${CASES_AT_ONCE:-$(nproc)}" bash "$TESTS/run.sh" --case || failed=1
-fi
+printf '%s\0' "${cases[@]}" |
+  xargs --null --max-args=1 --max-procs="${CASES_AT_ONCE:-$(nproc)}" bash "$TESTS/run.sh" --case || failed=1
 if [ "$failed" = 0 ]; then echo "All ${#cases[@]} cases passed."; else echo "FAILED  At least one case has failed."; fi
 exit "$failed"

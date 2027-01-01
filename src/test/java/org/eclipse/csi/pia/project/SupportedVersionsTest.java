@@ -22,22 +22,24 @@ class SupportedVersionsTest {
     @BeforeEach
     void readTheChecks() throws IOException {
         checks = Yaml.map(Yaml.map(Yaml.parse(read(".github/workflows/ci.yml")), "jobs"), "verify");
-        pairs = Yaml.list(Yaml.map(Yaml.map(checks, "strategy"), "matrix"), "include");
+        pairs = Yaml.list(Yaml.map(Yaml.map(checks, "strategy"), "matrix"), "version");
     }
 
     @Test
     void eachCheckUsesTheVersionsInItsName() {
         List<?> steps = Yaml.list(checks, "steps");
 
-        assertEquals("Java ${{ matrix.java }}, Maven ${{ matrix.maven }}", Yaml.value(checks, "name"));
+        assertEquals(
+                "Java ${{ matrix.version.java }}, Maven ${{ matrix.version.maven }}, part ${{ matrix.part.number }}",
+                Yaml.value(checks, "name"));
         assertTrue(steps.stream()
                 .anyMatch(step ->
-                        Yaml.map(step, "with").getOrDefault("java-version", "").equals("${{ matrix.java }}")));
+                        Yaml.map(step, "with").getOrDefault("java-version", "").equals("${{ matrix.version.java }}")));
         assertTrue(steps.stream()
                 .anyMatch(step -> Yaml.map(step, "env")
                         .equals(Map.of(
-                                "MAVEN_VERSION", "${{ matrix.maven }}",
-                                "MAVEN_SHA512", "${{ matrix.maven-sha512 }}"))));
+                                "MAVEN_VERSION", "${{ matrix.version.maven }}",
+                                "MAVEN_SHA512", "${{ matrix.version.maven-sha512 }}"))));
     }
 
     /** The list begins with the oldest pair. Its check notices code that works only with newer versions. */

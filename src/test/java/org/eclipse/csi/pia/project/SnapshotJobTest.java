@@ -29,7 +29,8 @@ class SnapshotJobTest {
 
     @BeforeEach
     void prepare() throws IOException {
-        for (String folder : List.of("bin", "temp/snapshot/target", "work")) {
+        for (String folder :
+                List.of("bin", "temp/snapshot/snapshot-1/target", "temp/snapshot/snapshot-2/target", "work")) {
             Files.createDirectories(root.resolve(folder));
         }
         newestCommit(COMMIT);
@@ -43,7 +44,7 @@ class SnapshotJobTest {
         files("1.1.0-SNAPSHOT");
 
         assertEquals(0, run());
-        String folder = root.resolve("temp/snapshot").toString();
+        String folder = root.resolve("temp/snapshot/snapshot-1").toString();
         assertEquals(
                 List.of(
                         "--batch-mode",
@@ -117,10 +118,31 @@ class SnapshotJobTest {
     void failsIfAFileIsMissing() throws Exception {
         assertTrue(run() != 0);
 
-        files("1.1.0-SNAPSHOT");
-        Files.delete(root.resolve("temp/snapshot/target/pia-maven-plugin-1.1.0-SNAPSHOT-sources.jar"));
+        for (String part : List.of("snapshot-1", "snapshot-2")) {
+            files("1.1.0-SNAPSHOT");
+            Files.delete(part(part).resolve("target/pia-maven-plugin-1.1.0-SNAPSHOT-sources.jar"));
+            assertTrue(run() != 0);
+            assertNothingIsStored();
+        }
+        for (String part : List.of("snapshot-1", "snapshot-2")) {
+            files("1.1.0-SNAPSHOT");
+            Files.delete(part(part).resolve("target/pia-maven-plugin-1.1.0-SNAPSHOT-sources.jar"));
+        }
         assertTrue(run() != 0);
         assertNothingIsStored();
+    }
+
+    /** Each part has tested only the files that it has built itself. */
+    @Test
+    void failsIfThePartsHaveBuiltDifferentFiles() throws Exception {
+        for (String file : List.of("pom.xml", "target/pia-maven-plugin-1.1.0-SNAPSHOT.jar", "target/another.jar")) {
+            files("1.1.0-SNAPSHOT");
+            Files.writeString(part("snapshot-2").resolve(file), "other");
+
+            assertTrue(run() != 0);
+            assertTrue(output.contains(file.replaceFirst(".*/", "")), output);
+            assertNothingIsStored();
+        }
     }
 
     /** An upload that fails or gets no answer. Somebody can repeat the job. */
@@ -139,11 +161,16 @@ class SnapshotJobTest {
     }
 
     private void files(String version) throws IOException {
-        Path folder = root.resolve("temp/snapshot");
-        Files.writeString(folder.resolve("pom.xml"), "<project/>");
-        for (String ending : List.of("", "-sources", "-javadoc")) {
-            Files.writeString(folder.resolve("target/pia-maven-plugin-" + version + ending + ".jar"), ending);
+        for (String part : List.of("snapshot-1", "snapshot-2")) {
+            Files.writeString(part(part).resolve("pom.xml"), "<project/>");
+            for (String ending : List.of("", "-sources", "-javadoc")) {
+                Files.writeString(part(part).resolve("target/pia-maven-plugin-" + version + ending + ".jar"), ending);
+            }
         }
+    }
+
+    private Path part(String name) {
+        return root.resolve("temp/snapshot").resolve(name);
     }
 
     private void newestCommit(String commit) throws IOException {
