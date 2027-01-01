@@ -1486,7 +1486,7 @@ changed. A change of their wording is up to the maintainers.
 | 002, Story 1 | GitHub holds back the first run of contributors who are new to GitHub until a maintainer allows it | The least strict setting is used. The documentation says so |
 | 002, FR-001 | A text such as `[skip ci]` in the message of a merge prevents the run on the main branch | The documentation for maintainers warns about it. In a pull request, such a text blocks the merge |
 | 002, FR-007 | The 30 days also depend on a setting of the repository | The setting is in the list for administrators |
-| 002, FR-013 | No tool can decide whether a right that a comment explains is really needed | The checks find missing, broad and unexplained rights, and every right to write outside of `release.yml` and `dependency-graph.yml`. The review decides the rest |
+| 002, FR-013 | No tool can decide whether a right that a comment explains is really needed | The checks find missing, broad and unexplained rights, and every right to write outside of `release.yml`, `dependency-graph.yml` and the job `snapshot` in `ci.yml`. The review decides the rest |
 | 002, FR-015 and SC-007 | A version that differs only in a fourth number gets its own pull request. Only SpotBugs has such versions here | Accepted |
 | 002, FR-017 | Alerts for indirect dependencies need a workflow that reports them. GitHub then no longer raises alerts for build plugins | A workflow on the main branch does it. The weekly updates cover the build plugins |
 | 002, SC-006 | 7 days of waiting and a weekly run can add up to a little more than 14 days. While a major version is open, smaller ones are not proposed | Accepted |

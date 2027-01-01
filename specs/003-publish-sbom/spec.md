@@ -778,7 +778,8 @@ The numbers in parentheses are the principles of the
   in the sense of Semantic Versioning, such as `1.0.0-beta.1`. If only some of its files were
   stored, it MAY be completed with the signed files of its first run. Without them, it MUST be given
   up. Every other version MUST go through Maven Central. The number of a version MUST NOT be used
-  again for other files, even if the version has been deleted or the repository has moved. (VIII)
+  again for other files, even if the version has been deleted or the repository has moved. None of
+  this applies to SNAPSHOT versions, which are no releases and which 002, FR-021, describes. (VIII)
 
 **Explaining the architecture**
 
@@ -1014,3 +1015,9 @@ Specification 001 defines the identity token, the audience and the PIA installat
 - Q: May Maven hide the address and the audience if somebody runs it with `-q`? A: Yes. This option
   asks Maven for errors only, and the documented jobs do not use it. The plan records this exception
   too.
+
+### Session 2027-01-01
+
+- Q: How can the newest state of the plugin be tried out before a release? A: Each change of the
+  main branch whose checks pass stores a SNAPSHOT version on GitHub Packages (002, FR-021). It is
+  unsigned and no release. Releases keep their own rules (FR-034 to FR-043).

@@ -70,6 +70,9 @@ fail, and the next build of the main branch does not use the file.
 4. **Given** a pull request that adds an action without pinning it to a commit, or a workflow that
    has more rights than it needs or runs unreviewed code with a secret, **When** the checks run,
    **Then** they fail.
+5. **Given** a SNAPSHOT version in the POM, **When** a pull request is checked, **Then** nothing is
+   stored on GitHub Packages. **When** it has been merged and the checks of the main branch have
+   passed, **Then** the version is stored there.
 
 ---
 
@@ -161,7 +164,8 @@ checks and wait for a maintainer.
 
 - **FR-009**: The checks MUST NOT need a secret and MUST NOT contact a real PIA installation.
 - **FR-010**: The checks MUST have read-only access to the repository. They MUST NOT be able to
-  publish anything or to request an identity token.
+  publish anything or to request an identity token. Only the job of FR-021 MAY write, and only
+  packages.
 - **FR-011**: The code of an unmerged pull request MUST NOT run in any other workflow that has a
   secret or more rights than these.
 - **FR-012**: Builds of the main branch and releases MUST NOT use anything that the run of a pull
@@ -194,6 +198,16 @@ checks and wait for a maintainer.
   raises no alert for a pinned action, and that updating an action of a release workflow needs a
   security review.
 
+**Trying out the newest state**
+
+- **FR-021**: When all checks of a commit on the main branch have passed, the pipeline MUST store
+  its SNAPSHOT version on GitHub Packages, with exactly the files that the checks have built and
+  tested.
+  It MUST store nothing for a pull request, after a failed check, for a version that is no SNAPSHOT
+  version, or if the main branch has a newer commit. Code of the project MUST NOT run with the right
+  to write packages. A failure MUST be visible and repeatable, and MUST NOT change the result of the
+  checks. The documentation MUST say that these versions are unsigned and only for trials.
+
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
@@ -223,7 +237,11 @@ checks and wait for a maintainer.
 - The project has at least two maintainers, because GitHub does not let authors approve their own
   pull requests.
 - Releases are left to a separate specification, including the checks of the release artifacts and
-  of reproducible builds.
+  of reproducible builds. A SNAPSHOT version is no release. Everyone who can merge into the main
+  branch can therefore cause one to be stored, without the authorization that a release needs
+  (decision of the owner, 2027-01-01).
+- GitHub has no right that covers only SNAPSHOT versions. The job of FR-021 could store any version
+  of a package of this repository. Its fixed steps and the signature of the releases limit this.
 - An end-to-end test against a real PIA is optional and runs in a separately authorized workflow
   (constitution, Principles VI and VIII). It is not part of these checks.
 - This feature runs the tests but does not write them. They come with the features that they test,

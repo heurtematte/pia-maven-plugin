@@ -212,6 +212,50 @@ your project.
 Test the job once after the first setup: delete the list in a branch, and run the commands of the
 job. **The job has to fail.** Repeat step 2 after each change of the settings file.
 
+## A SNAPSHOT version for a trial
+
+Each change of the plugin is stored on GitHub Packages as a SNAPSHOT version, such as
+`1.0.0-SNAPSHOT`, as soon as its tests have passed. Use it to try out the newest state. **Do not use
+it in a job that can get a real identity token.** It has no signature, and other files come under
+the same number with the next change, so a list of checksums is not possible.
+
+1. Add the repository to the POM of the project for the trial:
+
+   ```xml
+   <pluginRepositories>
+     <pluginRepository>
+       <id>pia-snapshots</id>
+       <url>https://maven.pkg.github.com/heurtematte/pia-maven-plugin</url>
+       <releases>
+         <enabled>false</enabled>
+       </releases>
+       <snapshots>
+         <enabled>true</enabled>
+       </snapshots>
+     </pluginRepository>
+   </pluginRepositories>
+   ```
+
+2. GitHub Packages asks for a login even for a public package. Add it to your `settings.xml`, with
+   the names of two variables in place of the values:
+
+   ```xml
+   <server>
+     <id>pia-snapshots</id>
+     <username>${env.GITHUB_ACTOR}</username>
+     <password>${env.GITHUB_TOKEN}</password>
+   </server>
+   ```
+
+   `GITHUB_ACTOR` is the name of your account, and `GITHUB_TOKEN` a token that can only read
+   packages.
+3. Try it without a token of PIA and without a connection to PIA. `-U` lets Maven look for a newer
+   SNAPSHOT version:
+
+   ```sh
+   mvn -U org.eclipse.csi:pia-maven-plugin:1.0.0-SNAPSHOT:publish-sbom -Dpia.dryRun=true
+   ```
+
 ## The signature of the plugin
 
 The signature shows that a version comes from the release workflow of this project. Maven does not
