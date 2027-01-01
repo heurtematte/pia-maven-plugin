@@ -45,7 +45,7 @@ class SampleFoldersTest {
         assertEquals(List.of(), problems);
     }
 
-    /** Folders whose name begins with {@code setup-} prepare something for the others. They have no hooks. */
+    /** Folders whose name begins with {@code setup-} prepare something for the others. They need no class like the others. */
     private static List<Path> folders() throws IOException {
         try (Stream<Path> folders = Files.list(SAMPLES)) {
             return folders.filter(Files::isDirectory)

@@ -1,0 +1,110 @@
+# Publishes the SBOMs of a staged release to PIA, after the release has become public.
+#
+# Start this workflow by hand, for the tag of the release. Copy this file into .github/workflows/,
+# and staged-settings.xml and publish-settings.xml into the .mvn folder of the project. The page
+# docs/publishing.md explains all of them.
+name: SBOM of a staged release
+
+on:
+  workflow_dispatch:
+
+# No rights by default. Each job names those that it needs.
+permissions: {}
+
+# The runs for one tag follow each other, and none is cancelled.
+concurrency:
+  group: staged-sbom-${{ github.ref }}
+  queue: max
+
+jobs:
+  released-sboms:
+    name: Fetch the released SBOMs
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # This job takes over nothing from an older run.
+    cache-mode: none
+    permissions:
+      contents: read # check out the source
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # In a new folder without a POM, Maven asks only the repositories of the settings. Each module
+      # needs a call of its own. If one of them fails, the job stops, and nothing is published.
+      - name: Copy the SBOM of each module
+        run: |
+          mkdir "$RUNNER_TEMP/released"
+          cd "$RUNNER_TEMP/released"
+          copy_sbom() {
+            mvn --batch-mode \
+              --settings "$GITHUB_WORKSPACE/.mvn/staged-settings.xml" \
+              --global-settings "$GITHUB_WORKSPACE/.mvn/staged-settings.xml" \
+              "-Dmaven.repo.local=$RUNNER_TEMP/repository" \
+              org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy \
+              "-Dartifact=org.example:$1:${GITHUB_REF_NAME#v}:json:cyclonedx" \
+              "-DoutputDirectory=$2/target"
+            mv "$2/target/$1-${GITHUB_REF_NAME#v}-cyclonedx.json" "$2/target/bom.json"
+          }
+          # The artifactId of each module and its folder
+          copy_sbom my-product .
+          copy_sbom my-core core
+          copy_sbom my-api api
+
+      - name: Hand over the SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sboms
+          path: ${{ runner.temp }}/released/**/target/bom.json
+          if-no-files-found: error
+
+  publish-sbom:
+    name: Publish the SBOMs
+    needs: released-sboms
+    if: github.ref_protected && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # This job takes over nothing from an older run.
+    cache-mode: none
+    environment: pia
+    permissions:
+      contents: read # check out the source
+      id-token: write # request the identity token. No other job has this right
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # The files of the first job stay outside of the checkout.
+      - name: Fetch the files of the first job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sboms
+          path: ${{ runner.temp }}/files
+
+      - name: Take over only the SBOMs
+        run: |
+          cd "$RUNNER_TEMP/files"
+          find . -type f -path '*/target/bom.json' -exec cp --parents -t "$GITHUB_WORKSPACE" {} +
+
+      - name: Publish them
+        run: |
+          mvn --batch-mode \
+            --settings .mvn/publish-settings.xml --global-settings .mvn/publish-settings.xml \
+            "-Dmaven.repo.local=$RUNNER_TEMP/repository" \
+            org.eclipse.csi:pia-maven-plugin:1.0.0:publish-sbom

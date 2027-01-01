@@ -1,0 +1,72 @@
+# Builds the project, and publishes its SBOMs to PIA in a job of its own.
+#
+# Copy both jobs into .gitlab-ci.yml and .mvn/publish-settings.xml into the .mvn folder of the
+# project. The page docs/gitlab-ci.md explains both, and what to set in the project on GitLab.
+stages: [build, publish]
+
+build:
+  stage: build
+  image: maven:3.9.16-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
+  script:
+    - mvn --batch-mode verify
+  artifacts:
+    paths:
+      - "**/target/bom.json"
+
+publish-sbom:
+  stage: publish
+  rules:
+    # Code of the build job could start such a pipeline.
+    - if: $CI_PIPELINE_SOURCE == "pipeline"
+      when: never
+    - if: $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_BRANCH =~ /^release\//
+    - if: $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_TAG
+  # Wait for the build job, but let GitLab hand over neither its files nor its variables.
+  needs:
+    - job: build
+      artifacts: false
+  # No global setting of the pipeline applies to this job.
+  inherit:
+    default: false
+    variables: false
+  image: maven:3.9.16-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
+  # Runners that start a new container or a new machine for each job.
+  tags: [docker]
+  # Also the lifetime of the token.
+  timeout: 10 minutes
+  cache: []
+  # The runs of one branch follow each other.
+  resource_group: pia/$CI_COMMIT_REF_SLUG
+  environment: pia/$CI_COMMIT_REF_SLUG
+  variables:
+    GIT_STRATEGY: clone
+  id_tokens:
+    PIA_ID_TOKEN:
+      aud: pia.example.org
+  script:
+    # 1. Download the files of the job "build" of this pipeline.
+    - |
+      work=$(mktemp -d)
+      curl --fail --silent --show-error --header "JOB-TOKEN: $CI_JOB_TOKEN" --output "$work/jobs" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/pipelines/$CI_PIPELINE_ID/jobs?scope=success&per_page=100"
+      job=$(tr '{' '\n' < "$work/jobs" |
+        sed -n 's/^"id":\([0-9]*\),"status":"success","stage":"[^"]*","name":"build",.*/\1/p')
+      case $job in
+        '' | *[!0-9]*) echo 'There is not exactly one successful job "build" in this pipeline.'; exit 1 ;;
+      esac
+      curl --fail --silent --show-error --header "JOB-TOKEN: $CI_JOB_TOKEN" --output "$work/files.zip" \
+        "$CI_API_V4_URL/jobs/$job/artifacts"
+    # 2. Unpack them outside of the checkout, and take over only the SBOMs.
+    - |
+      mkdir "$work/files"
+      cd "$work/files"
+      jar --extract --file "$work/files.zip"
+      find . -type f -path '*/target/bom.json' -exec cp --parents -t "$CI_PROJECT_DIR" {} +
+    # 3. Publish them.
+    - |
+      cd "$CI_PROJECT_DIR"
+      mvn --batch-mode \
+        --settings .mvn/publish-settings.xml --global-settings .mvn/publish-settings.xml \
+        "-Dmaven.repo.local=$work/repository" \
+        org.eclipse.csi:pia-maven-plugin:1.0.0:publish-sbom

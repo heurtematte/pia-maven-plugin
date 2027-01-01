@@ -29,7 +29,7 @@ class PackageRulesTest {
     private static final String BASE = "org.eclipse.csi.pia.";
 
     /** Which packages of the plugin each one may use. A new package needs a line here and in the table of the plan. */
-    private static final Map<String, Set<String>> MAY_USE = Map.of(
+    static final Map<String, Set<String>> MAY_USE = Map.of(
             "maven", Set.of("publish", "sbom", "identity", "service", "transport", "json", "text"),
             "publish", Set.of("sbom", "identity", "service", "text"),
             "sbom", Set.of("json"),
@@ -44,8 +44,10 @@ class PackageRulesTest {
 
     /** The classes in these packages that open none. A class that is missing here is refused, not overlooked. */
     private static final Set<String> OPENS_NO_CONNECTION = Set.of(
+            "java.net.IDN",
             "java.net.URI",
             "java.net.URISyntaxException",
+            "java.net.URLEncoder",
             "java.net.http.HttpRequest",
             "java.net.http.HttpRequest$BodyPublisher",
             "java.net.http.HttpRequest$BodyPublishers");

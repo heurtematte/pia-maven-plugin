@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Maven settings of the publication job if it takes a version of pia-maven-plugin from GitHub Packages. The page
+     docs/security.md explains them. Maven downloads everything else from Maven Central. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <mirrors>
+    <mirror>
+      <id>maven-central-only</id>
+      <mirrorOf>*,!github</mirrorOf>
+      <url>https://repo.maven.apache.org/maven2</url>
+    </mirror>
+  </mirrors>
+  <!-- GitHub Packages asks for a login even for a public package. Never write a token into this file. -->
+  <servers>
+    <server>
+      <id>github</id>
+      <username>${env.GITHUB_ACTOR}</username>
+      <password>${env.GITHUB_TOKEN}</password>
+    </server>
+  </servers>
+  <profiles>
+    <profile>
+      <id>github</id>
+      <properties>
+        <!-- Maven asks "github" only for the group in .mvn/groupId-github.txt. -->
+        <aether.remoteRepositoryFilter.groupId>true</aether.remoteRepositoryFilter.groupId>
+        <aether.remoteRepositoryFilter.groupId.basedir>${user.dir}/.mvn</aether.remoteRepositoryFilter.groupId.basedir>
+        <!-- Maven compares every file with .mvn/checksums.sha1, and stops if a line is missing or differs. -->
+        <aether.artifactResolver.postProcessor.trustedChecksums>true</aether.artifactResolver.postProcessor.trustedChecksums>
+        <aether.artifactResolver.postProcessor.trustedChecksums.failIfMissing>true</aether.artifactResolver.postProcessor.trustedChecksums.failIfMissing>
+        <aether.trustedChecksumsSource.summaryFile>true</aether.trustedChecksumsSource.summaryFile>
+        <aether.trustedChecksumsSource.summaryFile.originAware>false</aether.trustedChecksumsSource.summaryFile.originAware>
+        <aether.trustedChecksumsSource.summaryFile.basedir>${user.dir}/.mvn</aether.trustedChecksumsSource.summaryFile.basedir>
+      </properties>
+      <!-- Maven Central stands first, so that Maven asks GitHub Packages only for what is not there. -->
+      <pluginRepositories>
+        <pluginRepository>
+          <id>central</id>
+          <url>https://repo.maven.apache.org/maven2</url>
+        </pluginRepository>
+        <pluginRepository>
+          <id>github</id>
+          <url>https://maven.pkg.github.com/heurtematte/pia-maven-plugin</url>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <!-- Without this name, Maven would ignore the properties, and say nothing. -->
+  <activeProfiles>
+    <activeProfile>github</activeProfile>
+  </activeProfiles>
+</settings>

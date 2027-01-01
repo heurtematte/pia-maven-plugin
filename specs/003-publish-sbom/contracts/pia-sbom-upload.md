@@ -1,6 +1,6 @@
 # Contract: SBOM Upload to PIA
 
-**Plan**: [../plan.md](../plan.md) | **Checked against**: PIA commit `bf859c0`, on 2026-12-29
+**Plan**: [../plan.md](../plan.md) | **Checked against**: PIA commit `bf859c0`, on 2026-12-31
 
 PIA's implementation is the authority (constitution, Principle III). This file describes what the
 plugin sends and how it reads the answer. The mock PIA of the tests follows it. The files of PIA

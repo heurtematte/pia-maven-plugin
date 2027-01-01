@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Maven settings of the publication job if it also needs another repository, here "company", for example for the
+     parent POM. The page docs/security.md explains them. Maven downloads everything else from Maven Central. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <mirrors>
+    <mirror>
+      <id>maven-central-only</id>
+      <mirrorOf>*,!company</mirrorOf>
+      <url>https://repo.maven.apache.org/maven2</url>
+    </mirror>
+  </mirrors>
+  <profiles>
+    <profile>
+      <id>company</id>
+      <properties>
+        <!-- Maven asks "company" only for the groups in .mvn/groupId-company.txt. -->
+        <aether.remoteRepositoryFilter.groupId>true</aether.remoteRepositoryFilter.groupId>
+        <aether.remoteRepositoryFilter.groupId.basedir>${user.dir}/.mvn</aether.remoteRepositoryFilter.groupId.basedir>
+      </properties>
+      <repositories>
+        <repository>
+          <id>company</id>
+          <url>https://maven.example.org/releases</url>
+        </repository>
+      </repositories>
+      <!-- Only for a Maven extension. Remove this part if you need the repository only for the parent POM. -->
+      <pluginRepositories>
+        <pluginRepository>
+          <id>company</id>
+          <url>https://maven.example.org/releases</url>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <!-- Without this name, Maven would ignore the two properties, and say nothing. -->
+  <activeProfiles>
+    <activeProfile>company</activeProfile>
+  </activeProfiles>
+</settings>

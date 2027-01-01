@@ -1,0 +1,21 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.example</groupId>
+    <artifactId>other</artifactId>
+    <version>1.1.0</version>
+  </parent>
+  <artifactId>engine</artifactId>
+  <packaging>pom</packaging>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.eclipse.csi</groupId>
+        <artifactId>pia-maven-plugin</artifactId>
+        <configuration>
+          <productName>Engine of the Product</productName>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

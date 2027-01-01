@@ -1,0 +1,531 @@
+# Releases a version of the plugin. docs/release.md explains how to use it.
+#
+# A maintainer starts it on the main branch and names the tag. Another maintainer authorizes it in the
+# protected environment `release`. Only the job `release` can read the secrets of this environment,
+# and each secret goes only to the steps that need it. This job never runs code of the project or of
+# a build: it takes the finished files, signs them and publishes them.
+name: Release
+# Another run finds this one by the tag in its name.
+run-name: Release ${{ inputs.tag }} (${{ inputs.target }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to release, for example v1.0.0
+        required: true
+        type: string
+      target:
+        description: Where to publish. A rehearsal publishes nothing and removes its upload.
+        required: true
+        type: choice
+        options:
+          - maven-central
+          - maven-central-and-github-packages
+          - github-packages
+          - rehearsal
+
+# No rights by default. Each job names those that it needs.
+permissions: {}
+
+# No job restores or saves a cache, so nothing from another run can reach a release.
+cache-mode: none
+
+# One release at a time. The others wait, and no run is ever cut off by another one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NAMESPACE: org.eclipse.csi
+  ARTIFACT: pia-maven-plugin
+  GOAL: publish-sbom
+  # The roles of the people who can start and authorize a release.
+  MAINTAINER_ROLES: admin maintain
+  # The commit after which the list of commits without an approved pull request begins. Only the
+  # first release needs it. docs/release.md explains the choice.
+  HISTORY_BEGINS: c30dd35de7d54b4b78abb1e23391bc0b84eac7de
+  # The name under which Maven Central knows the namespace.
+  CENTRAL_NAMESPACE: org.eclipse.csi
+  # One of the pairs in ci.yml, together with Java 21. The checksum is the SHA-512 that the Maven
+  # project publishes.
+  MAVEN_VERSION: 3.9.16
+  MAVEN_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+  MAVEN_ARGS: --batch-mode --no-transfer-progress --strict-checksums
+
+jobs:
+  check:
+    name: Check who starts what
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # the tag, the commits, the GitHub Releases and the rules
+      pull-requests: read # the pull request of a commit and its approval
+      actions: read # the result of CI and the settings of the environment
+      packages: read # the files that GitHub Packages already has
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+      version: ${{ steps.tag.outputs.version }}
+      plan: ${{ steps.plan.outputs.plan }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - name: Check out the main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the branch, the place of the secrets, the starter and the settings
+        env:
+          # Only the answer to the question whether one of them is visible here, never a value.
+          EXPOSED: ${{ secrets.GPG_PRIVATE_KEY != '' || secrets.GPG_PASSPHRASE != '' || secrets.CENTRAL_SONATYPE_TOKEN_USERNAME != '' || secrets.CENTRAL_SONATYPE_TOKEN_PASSWORD != '' }} # zizmor: ignore[secrets-outside-env] only asks whether one is there
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error title=Release stopped::Start the workflow on the branch main, not on $GITHUB_REF."
+            exit 1
+          fi
+          if [ "$EXPOSED" != false ]; then
+            echo "::error title=Release stopped::A secret of the release is visible outside of the environment release. Remove it from the secrets of the repository and of the organization."
+            exit 1
+          fi
+          bash .github/release/check-source.sh starter
+          bash .github/release/check-source.sh rules
+          bash .github/release/check-source.sh environment
+
+      - name: Check the tag
+        id: tag
+        run: bash .github/release/check-source.sh tag "$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Check the version in the POM
+        env:
+          COMMIT: ${{ steps.tag.outputs.commit }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: bash .github/release/check-source.sh pom "$COMMIT"
+
+      - name: Find out what is already published, and decide what to do
+        id: plan
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          plan=$(bash .github/release/plan.sh decide "$TARGET")
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
+          bash .github/release/plan.sh explain "$TARGET" "$plan" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the pull request, its approval and the result of CI
+        env:
+          COMMIT: ${{ steps.tag.outputs.commit }}
+          PLAN: ${{ steps.plan.outputs.plan }}
+        run: bash .github/release/check-source.sh merged "$COMMIT" "$PLAN"
+
+      # Nobody can undo what these lists show. The person who authorizes the release decides.
+      - name: List the commits that nobody has approved and the versions that nobody has recorded
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: bash .github/release/check-source.sh lists >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build and test
+    needs: check
+    if: ${{ needs.check.outputs.plan == 'new' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the source
+    outputs:
+      files: ${{ steps.keep.outputs.artifact-id }}
+      jar: ${{ steps.checksums.outputs.jar }}
+      sources: ${{ steps.checksums.outputs.sources }}
+      javadoc: ${{ steps.checksums.outputs.javadoc }}
+    env:
+      COMMIT: ${{ needs.check.outputs.commit }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Check out the main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Maven
+        run: bash .github/release/install-maven.sh
+
+      - name: Build and test the commit of the tag
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/source" "$COMMIT"
+          cd "$RUNNER_TEMP/source"
+          mvn --show-version verify
+
+      - name: Take the checksums of the finished files
+        id: checksums
+        run: |
+          cd "$RUNNER_TEMP/source/target"
+          jar=$(sha256sum < "$ARTIFACT-$VERSION.jar")
+          sources=$(sha256sum < "$ARTIFACT-$VERSION-sources.jar")
+          javadoc=$(sha256sum < "$ARTIFACT-$VERSION-javadoc.jar")
+          echo "jar=${jar%% *}" >> "$GITHUB_OUTPUT"
+          echo "sources=${sources%% *}" >> "$GITHUB_OUTPUT"
+          echo "javadoc=${javadoc%% *}" >> "$GITHUB_OUTPUT"
+
+      - name: Hand over the finished files
+        id: keep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/source/target/${{ env.ARTIFACT }}-${{ env.VERSION }}.jar
+            ${{ runner.temp }}/source/target/${{ env.ARTIFACT }}-${{ env.VERSION }}-sources.jar
+            ${{ runner.temp }}/source/target/${{ env.ARTIFACT }}-${{ env.VERSION }}-javadoc.jar
+          if-no-files-found: error
+          retention-days: 30
+
+  verify:
+    name: Check the finished files
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the source
+    env:
+      TAG: ${{ inputs.tag }}
+      COMMIT: ${{ needs.check.outputs.commit }}
+      VERSION: ${{ needs.check.outputs.version }}
+      SHA256_JAR: ${{ needs.build.outputs.jar }}
+      SHA256_SOURCES: ${{ needs.build.outputs.sources }}
+      SHA256_JAVADOC: ${{ needs.build.outputs.javadoc }}
+    steps:
+      - name: Check out the main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Take the finished files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.files }}
+          path: ${{ runner.temp }}/built
+
+      - name: Check the POM, the license and the content of the files
+        run: |
+          git show "$COMMIT:pom.xml" > "$RUNNER_TEMP/pom.xml"
+          git show "$COMMIT:LICENSE" > "$RUNNER_TEMP/LICENSE"
+          python3 -I .github/release/check-pom.py "$RUNNER_TEMP/pom.xml"
+          bash .github/release/check-files.sh content "$RUNNER_TEMP/built" "$RUNNER_TEMP/pom.xml" "$RUNNER_TEMP/LICENSE"
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Maven
+        run: bash .github/release/install-maven.sh
+
+      - name: Build the commit again, compare the files and write the summary
+        run: bash .github/release/second-build.sh "$COMMIT" "$RUNNER_TEMP/built" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Sign and publish
+    needs: [check, build, verify]
+    # `build` and `verify` are skipped if a version is only completed. For a new version, no result
+    # but `success` counts.
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.check.outputs.plan != 'new' || needs.verify.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: release
+    permissions:
+      contents: read # the scripts, the POM of the commit, KEYS and the GitHub Release
+      actions: read # who has authorized this run, and the other runs
+      packages: read # the files that GitHub Packages already has
+    outputs:
+      files: ${{ steps.keep.outputs.artifact-id }}
+      attempt: ${{ github.run_attempt }}
+    env:
+      TAG: ${{ inputs.tag }}
+      TARGET: ${{ inputs.target }}
+      PLAN: ${{ needs.check.outputs.plan }}
+      COMMIT: ${{ needs.check.outputs.commit }}
+      VERSION: ${{ needs.check.outputs.version }}
+      SHA256_JAR: ${{ needs.build.outputs.jar }}
+      SHA256_SOURCES: ${{ needs.build.outputs.sources }}
+      SHA256_JAVADOC: ${{ needs.build.outputs.javadoc }}
+    steps:
+      - name: Check out the main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the authorization, the settings and the tag again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/release/check-authorization.sh "$TAG" "$COMMIT"
+
+      - name: Stop if another run has used the number in the meantime
+        if: ${{ env.PLAN == 'new' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/release/plan.sh still-new "$TARGET"
+
+      - name: Take the POM of the commit into an empty folder
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          git show "$COMMIT:pom.xml" > "$RUNNER_TEMP/release/pom.xml"
+          echo "DEPLOYMENT_NAME=$NAMESPACE:$ARTIFACT:$VERSION run $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT commit $COMMIT" >> "$GITHUB_ENV"
+
+      # A new version: take the finished files, sign them and pack them. Maven runs only single goals,
+      # and every option that decides something stands on the command line. check-pom.py refuses a
+      # POM that contains one of them, because it would win over the command line.
+      - name: Take the finished files
+        if: ${{ env.PLAN == 'new' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.files }}
+          path: ${{ runner.temp }}/release/target
+
+      - name: Stop if a finished file is missing or has changed
+        if: ${{ env.PLAN == 'new' }}
+        run: bash .github/release/check-files.sh finished "$RUNNER_TEMP/release/target"
+
+      - name: Set up Java
+        if: ${{ env.PLAN == 'new' }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Maven
+        if: ${{ env.PLAN == 'new' }}
+        run: bash .github/release/install-maven.sh
+
+      - name: Sign the files
+        if: ${{ env.PLAN == 'new' }}
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$MAVEN_GPG_KEY" ] || [ -z "$MAVEN_GPG_PASSPHRASE" ]; then
+            echo "::error title=Release stopped::The environment release has no GPG_PRIVATE_KEY or no GPG_PASSPHRASE. Nothing was signed or published."
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/release"
+          mvn --settings "$GITHUB_WORKSPACE/.github/release/settings.xml" \
+            org.codehaus.mojo:build-helper-maven-plugin:attach-artifact@attach-finished \
+            org.apache.maven.plugins:maven-gpg-plugin:sign \
+            -Dgpg.signer=bc \
+            -Dgpg.bestPractices=true
+
+      - name: Check the signatures
+        if: ${{ env.PLAN == 'new' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/release/check-files.sh signed "$RUNNER_TEMP/release/target" "$RUNNER_TEMP/release/pom.xml"
+          bash .github/release/check-signatures.sh "$RUNNER_TEMP/release/target"
+
+      # In a copy, so that the folder for the upload contains only the files that were checked.
+      - name: Pack the files for Maven Central without an upload, and check the package
+        if: ${{ env.PLAN == 'new' }}
+        run: |
+          cp -r "$RUNNER_TEMP/release" "$RUNNER_TEMP/pack"
+          cd "$RUNNER_TEMP/pack"
+          mvn --settings "$GITHUB_WORKSPACE/.github/release/settings.xml" \
+            org.codehaus.mojo:build-helper-maven-plugin:attach-artifact@attach-finished \
+            org.codehaus.mojo:build-helper-maven-plugin:attach-artifact@attach-signatures \
+            org.sonatype.central:central-publishing-maven-plugin:publish \
+            -DcentralBaseUrl=https://central.sonatype.com \
+            -DpublishingServerId=central-portal \
+            -DautoPublish=false \
+            -DwaitForPublishCompletion=false \
+            -DwaitUntil=validated \
+            -DskipUpload=true
+          cd "$GITHUB_WORKSPACE"
+          bash .github/release/check-files.sh package "$RUNNER_TEMP/pack/target/central-publishing/central-bundle.zip" "$RUNNER_TEMP/release/target"
+          unzip -q -j "$RUNNER_TEMP/pack/target/central-publishing/central-bundle.zip" -d "$RUNNER_TEMP/files"
+
+      # A version that is only completed: take the files that Maven Central has. Nothing is built or
+      # signed.
+      - name: Take the files from Maven Central
+        if: ${{ env.PLAN != 'new' }}
+        run: bash .github/release/central.sh fetch "$RUNNER_TEMP/files"
+
+      - name: Stop if the tag has moved since Maven Central got the version
+        if: ${{ env.PLAN == 'complete-and-record' }}
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_SONATYPE_TOKEN_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_SONATYPE_TOKEN_PASSWORD }}
+        run: bash .github/release/central.sh commit "$COMMIT"
+
+      # For every version: the later jobs get the 24 files before anything is published.
+      - name: Check all files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/release/check-files.sh complete "$RUNNER_TEMP/files" "$RUNNER_TEMP/release/pom.xml"
+          bash .github/release/check-signatures.sh "$RUNNER_TEMP/files"
+
+      - name: Hand over all files
+        id: keep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/files
+          if-no-files-found: error
+          retention-days: 30
+
+      # Maven Central: the validation, the publication and its result are separate steps.
+      - name: Maven Central, find out about earlier attempts
+        if: ${{ env.PLAN == 'new' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_SONATYPE_TOKEN_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_SONATYPE_TOKEN_PASSWORD }}
+        run: bash .github/release/central.sh earlier "$TARGET" "$TAG"
+
+      # central.sh looks for the name of this step in other runs.
+      - name: Maven Central, upload and validate
+        id: upload
+        if: ${{ env.PLAN == 'new' && env.TARGET != 'github-packages' }}
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_SONATYPE_TOKEN_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_SONATYPE_TOKEN_PASSWORD }}
+        run: |
+          # The plugin sends the token in this form. GitHub hides only the forms that it knows.
+          form=$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 --wrap=0)
+          echo "::add-mask::$form"
+          cd "$RUNNER_TEMP/release"
+          mvn --settings "$GITHUB_WORKSPACE/.github/release/settings.xml" \
+            org.codehaus.mojo:build-helper-maven-plugin:attach-artifact@attach-finished \
+            org.codehaus.mojo:build-helper-maven-plugin:attach-artifact@attach-signatures \
+            org.sonatype.central:central-publishing-maven-plugin:publish \
+            -DcentralBaseUrl=https://central.sonatype.com \
+            -DpublishingServerId=central-portal \
+            -DautoPublish=false \
+            -DwaitForPublishCompletion=false \
+            -DwaitUntil=validated \
+            "-DdeploymentName=$DEPLOYMENT_NAME"
+          cd "$GITHUB_WORKSPACE"
+          bash .github/release/check-files.sh package "$RUNNER_TEMP/release/target/central-publishing/central-bundle.zip" "$RUNNER_TEMP/files"
+          number=$(bash .github/release/central.sh validated)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Maven Central, publish
+        if: ${{ steps.upload.outcome == 'success' && env.TARGET != 'rehearsal' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_SONATYPE_TOKEN_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_SONATYPE_TOKEN_PASSWORD }}
+          NUMBER: ${{ steps.upload.outputs.number }}
+        run: |
+          bash .github/release/check-source.sh unmoved "$TAG" "$COMMIT" "Nothing was published."
+          bash .github/release/central.sh publish "$NUMBER"
+
+      - name: Maven Central, wait until the version is published
+        if: ${{ steps.upload.outcome == 'success' && env.TARGET != 'rehearsal' }}
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_SONATYPE_TOKEN_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_SONATYPE_TOKEN_PASSWORD }}
+          NUMBER: ${{ steps.upload.outputs.number }}
+        run: |
+          bash .github/release/central.sh wait "$NUMBER"
+          echo "**Maven Central:** $VERSION is published." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Maven Central, remove an upload that was not published
+        if: ${{ always() && steps.upload.outcome != 'skipped' && steps.upload.outcome != '' }}
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_SONATYPE_TOKEN_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_SONATYPE_TOKEN_PASSWORD }}
+          OUTCOME: ${{ steps.upload.outcome }}
+        run: |
+          bash .github/release/central.sh cleanup "$OUTCOME"
+          if [ "$TARGET" = rehearsal ]; then
+            echo "**Rehearsal:** nothing is published, and the upload is removed." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # A test version is recorded before its first file is stored, so that its number is used for ever.
+  record:
+    name: GitHub Release
+    needs: [check, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' && inputs.target != 'rehearsal' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the GitHub Release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Check out the main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Take all files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.release.outputs.files }}
+          path: ${{ runner.temp }}/files
+
+      # Somebody can repeat this job without the job that signs, after the key was revoked.
+      - name: Check the signatures
+        run: bash .github/release/check-signatures.sh "$RUNNER_TEMP/files"
+
+      - name: Create the GitHub Release, or compare the one that exists
+        env:
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RELEASE_ATTEMPT: ${{ needs.release.outputs.attempt }}
+        run: bash .github/release/record.sh "$RUNNER_TEMP/files" >> "$GITHUB_STEP_SUMMARY"
+
+  packages:
+    name: GitHub Packages
+    needs: [check, release, record]
+    if: ${{ !cancelled() && needs.record.result == 'success' && endsWith(inputs.target, 'github-packages') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # the scripts and KEYS
+      packages: write # store the files
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Check out the main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Take all files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.release.outputs.files }}
+          path: ${{ runner.temp }}/files
+
+      - name: Check the signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/release/check-signatures.sh "$RUNNER_TEMP/files"
+
+      - name: Compare what is stored, add what is missing and read all files back
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/release/github-packages.sh publish "$RUNNER_TEMP/files"
+          echo "**GitHub Packages:** $VERSION is complete." >> "$GITHUB_STEP_SUMMARY"

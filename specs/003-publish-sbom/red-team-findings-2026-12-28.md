@@ -279,31 +279,33 @@ unresolved: 0
 
 ## 6. Failure Cases
 
-The Test column stays empty until the code exists. FC-03, FC-09, FC-12 and FC-14 each merge two
-cases of the attacker that describe the same situation. FC-18 was added during the verification. The
-expected results of FC-01 to FC-03, FC-17 and FC-18 follow the answers to questions 1 and 3. Those
-of FC-07 to FC-10 were adapted to the final wording of the spec.
+The Test column names the test that proves the case: a sample build with real Maven in `src/it/`, a
+case of the release in `.github/release/tests/cases/`, or a unit test in
+`src/test/java/org/eclipse/csi/pia/`. FC-03, FC-09, FC-12 and FC-14 each merge two cases of the
+attacker that describe the same situation. FC-18 was added during the verification. The expected
+results of FC-01 to FC-03, FC-17 and FC-18 follow the answers to questions 1 and 3. Those of FC-07
+to FC-10 were adapted to the final wording of the spec.
 
 | Case | Finding | When | Must | Test |
 | --- | --- | --- | --- | --- |
-| FC-01 | F-001 | The build job runs with `-Drevision=2.1.0`. The publication job calls the goal without it, and its POM gives `0-SNAPSHOT`. | The publication fails before it obtains a token and shows both versions. | |
-| FC-02 | F-001 | Two SBOMs without a configured version are selected, and only the second one states another version than the POM. | Neither SBOM is sent. | |
-| FC-03 | F-001 | The SBOM of an earlier build is published again, for example because PIA's answer was lost, after the branch has moved to the next version. | It fails because the versions differ, so the SBOM is not stored under a second version. | |
-| FC-04 | F-001 | The project configures the product version for this SBOM, and the SBOM states another one. | The plugin shows both, warns and publishes. | |
-| FC-05 | F-002 | The release is started for a tag on a commit that passed the checks in a pull request but was never merged. | The workflow stops before the release credentials are available and says that the commit has not been merged. | |
-| FC-06 | F-002 | Someone with write access starts the workflow from their own branch, where they have changed the workflow file. | The protected environment refuses the run, and nobody can authorize it. | |
-| FC-07 | F-002 | The tag is moved to another commit after the checks or after the authorization. | Only files built from the commit that was checked and authorized can be published, never those of the other commit. | |
-| FC-08 | F-002 | A first run has uploaded its files but stopped before the publication, and the release is started again from another commit with the same version. | The files of the first run are never published. Only files built from the newly authorized commit can be. | |
-| FC-09 | F-002, F-005 | The status of a publication could not be read, and the workflow is started again, perhaps after the tag was moved. | The workflow first finds out what became of the first publication. If it cannot, or if the version is published or being published, it stops and publishes nothing. No build code runs next to the credentials. | |
-| FC-10 | F-003 | The POM contains `<skip>${pia.skip}</skip>`, and the property is defined only in a profile that the publication job does not use. | The plugin fails before it obtains a token and names the option and its valid values. | |
-| FC-11 | F-003 | A parent POM sets the skip option to `snapshots`, as the EE4J parent does for the deploy plugin. | The plugin fails and says that only `true` and `false` are valid. | |
-| FC-12 | F-003 | A CI job that can get a token starts a dry run with the value `yes` or `1`, for example after a publication with an unknown outcome. | Nothing is sent, so the SBOM is not duplicated, and the message names the valid values. | |
-| FC-13 | F-003 | Three SBOMs are selected, and the skip option of one module cannot be read. | None of the three is sent. | |
-| FC-14 | F-004 | The build job uses a profile that adds the module `tck`. The publication job does not, in its first run or when it is repeated after a lost answer, and the pattern of the root project finds `tck/target/bom.json`. | The publication fails and names the file. Nothing is sent under the artifactId of the root project. | |
-| FC-15 | F-004 | The pattern finds a file in a folder that is no module, for example one that the build job has handed over or that an older branch has left behind. | The publication fails and names the file, unless its name and version are configured. | |
-| FC-16 | F-004 | The pattern finds three SBOMs, and only one of them belongs to a module that is not in the build. | None of the three is sent. | |
-| FC-17 | F-004 | A project in another repository has the root POM of a product as its parent. That POM lists its SBOM under the name "Whole Product", and the project calls the goal. | The inherited name is ignored, and the SBOM is published under the artifactId of this project. | |
-| FC-18 | F-001, F-004 | The files of the build job were unpacked in the wrong place, and the SBOM of a module lies in the build folder of the root project. | The publication fails before it obtains a token and shows the name in the SBOM and the default one. | |
-| FC-19 | F-005 | A test dependency of the plugin has been compromised, and its code runs while the release is built. | It finds neither the signing key nor the Maven Central token, because the job that builds and tests has no credentials. | |
-| FC-20 | F-005 | The built files change between the build job and the publishing job. | The checksums do not match, and nothing is signed or published. | |
-| FC-21 | F-005 | Signing succeeds but the upload fails, and the publishing job runs again. | It publishes the same built files and does not build again next to the credentials. | |
+| FC-01 | F-001 | The build job runs with `-Drevision=2.1.0`. The publication job calls the goal without it, and its POM gives `0-SNAPSHOT`. | The publication fails before it obtains a token and shows both versions. | `src/it/fc-01-revision` |
+| FC-02 | F-001 | Two SBOMs without a configured version are selected, and only the second one states another version than the POM. | Neither SBOM is sent. | `src/it/fc-02-second-differs` |
+| FC-03 | F-001 | The SBOM of an earlier build is published again, for example because PIA's answer was lost, after the branch has moved to the next version. | It fails because the versions differ, so the SBOM is not stored under a second version. | `src/it/fc-03-next-version` |
+| FC-04 | F-001 | The project configures the product version for this SBOM, and the SBOM states another one. | The plugin shows both, warns and publishes. | `src/it/fc-04-configured-version` |
+| FC-05 | F-002 | The release is started for a tag on a commit that passed the checks in a pull request but was never merged. | The workflow stops before the release credentials are available and says that the commit has not been merged. | `.github/release/tests/cases/fc-05-not-merged.sh` |
+| FC-06 | F-002 | Someone with write access starts the workflow from their own branch, where they have changed the workflow file. | The protected environment refuses the run, and nobody can authorize it. | `.github/release/tests/cases/fc-06-branch-in-the-environment.sh`, by hand: `docs/release.md` |
+| FC-07 | F-002 | The tag is moved to another commit after the checks or after the authorization. | Only files built from the commit that was checked and authorized can be published, never those of the other commit. | `.github/release/tests/cases/fc-07-moved-tag.sh` |
+| FC-08 | F-002 | A first run has uploaded its files but stopped before the publication, and the release is started again from another commit with the same version. | The files of the first run are never published. Only files built from the newly authorized commit can be. | `.github/release/tests/cases/fc-08-files-of-a-first-run.sh` |
+| FC-09 | F-002, F-005 | The status of a publication could not be read, and the workflow is started again, perhaps after the tag was moved. | The workflow first finds out what became of the first publication. If it cannot, or if the version is published or being published, it stops and publishes nothing. No build code runs next to the credentials. | `.github/release/tests/cases/fc-09-unknown-status.sh` |
+| FC-10 | F-003 | The POM contains `<skip>${pia.skip}</skip>`, and the property is defined only in a profile that the publication job does not use. | The plugin fails before it obtains a token and names the option and its valid values. | `src/it/fc-10-undefined-skip` |
+| FC-11 | F-003 | A parent POM sets the skip option to `snapshots`, as the EE4J parent does for the deploy plugin. | The plugin fails and says that only `true` and `false` are valid. | `src/it/fc-11-snapshots` |
+| FC-12 | F-003 | A CI job that can get a token starts a dry run with the value `yes` or `1`, for example after a publication with an unknown outcome. | Nothing is sent, so the SBOM is not duplicated, and the message names the valid values. | `src/it/fc-12-dry-run-yes` |
+| FC-13 | F-003 | Three SBOMs are selected, and the skip option of one module cannot be read. | None of the three is sent. | `src/it/fc-13-unreadable-skip` |
+| FC-14 | F-004 | The build job uses a profile that adds the module `tck`. The publication job does not, in its first run or when it is repeated after a lost answer, and the pattern of the root project finds `tck/target/bom.json`. | The publication fails and names the file. Nothing is sent under the artifactId of the root project. | `src/it/fc-14-profile-module` |
+| FC-15 | F-004 | The pattern finds a file in a folder that is no module, for example one that the build job has handed over or that an older branch has left behind. | The publication fails and names the file, unless its name and version are configured. | `src/it/fc-15-no-module` |
+| FC-16 | F-004 | The pattern finds three SBOMs, and only one of them belongs to a module that is not in the build. | None of the three is sent. | `src/it/fc-16-one-of-three` |
+| FC-17 | F-004 | A project in another repository has the root POM of a product as its parent. That POM lists its SBOM under the name "Whole Product", and the project calls the goal. | The inherited name is ignored, and the SBOM is published under the artifactId of this project. | `src/it/fc-17-whole-product` |
+| FC-18 | F-001, F-004 | The files of the build job were unpacked in the wrong place, and the SBOM of a module lies in the build folder of the root project. | The publication fails before it obtains a token and shows the name in the SBOM and the default one. | `src/it/fc-18-wrong-place` |
+| FC-19 | F-005 | A test dependency of the plugin has been compromised, and its code runs while the release is built. | It finds neither the signing key nor the Maven Central token, because the job that builds and tests has no credentials. | `ReleaseWorkflowRulesTest` |
+| FC-20 | F-005 | The built files change between the build job and the publishing job. | The checksums do not match, and nothing is signed or published. | `.github/release/tests/cases/fc-20-changed-file.sh` |
+| FC-21 | F-005 | Signing succeeds but the upload fails, and the publishing job runs again. | It publishes the same built files and does not build again next to the credentials. | `.github/release/tests/cases/fc-21-upload-fails.sh` |

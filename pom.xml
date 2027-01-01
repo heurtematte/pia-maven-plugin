@@ -57,6 +57,7 @@
     <version.plugin-tools>3.16.0</version.plugin-tools>
     <version.jackson>3.3.1</version.jackson>
     <version.junit>5.14.5</version.junit>
+    <version.cyclonedx-core-java>13.5.0</version.cyclonedx-core-java>
 
     <!-- Plugins that only the sample builds in src/it/ use. -->
     <version.cyclonedx-maven-plugin>2.9.3</version.cyclonedx-maven-plugin>
@@ -107,6 +108,13 @@
       <version>${version.junit}</version>
       <scope>test</scope>
     </dependency>
+    <!-- Checks the SBOMs of the tests against the schema. The plugin itself does not do this. -->
+    <dependency>
+      <groupId>org.cyclonedx</groupId>
+      <artifactId>cyclonedx-core-java</artifactId>
+      <version>${version.cyclonedx-core-java}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -148,6 +156,19 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-deploy-plugin</artifactId>
           <version>3.2.0</version>
+        </plugin>
+
+        <!-- Only the release calls these two. Every option stands in .github/workflows/release.yml, and
+             .github/release/check-pom.py refuses one here, because it could reach the signing key. -->
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-gpg-plugin</artifactId>
+          <version>3.2.8</version>
+        </plugin>
+        <plugin>
+          <groupId>org.sonatype.central</groupId>
+          <artifactId>central-publishing-maven-plugin</artifactId>
+          <version>0.12.0</version>
         </plugin>
 
         <!-- Plugins that only the sample builds use. They stand here, because Dependabot does not read the samples. -->
@@ -291,13 +312,14 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.7.0</version>
         <configuration>
-          <!-- Both switch off a protection of the JDK. The tests of the package `transport` show that the plugin does
-               not rely on it. Java reads these properties only once, so they have to be set from the start. -->
-          <argLine>-Djdk.internal.httpclient.disableHostnameVerification=true -Djdk.httpclient.enableAllMethodRetry=true</argLine>
+          <!-- The first two switch off a protection of the JDK. The tests of the package `transport` show that the
+               plugin does not rely on it. The third one allows a login at a proxy. Java reads these properties only
+               once, so they have to be set from the start. -->
+          <argLine>-Djdk.internal.httpclient.disableHostnameVerification=true -Djdk.httpclient.enableAllMethodRetry=true -Djdk.http.auth.tunneling.disabledSchemes=</argLine>
         </configuration>
       </plugin>
 
-      <!-- The sample builds in src/it/, each with a real Maven. -->
+      <!-- The ports of the mock servers for the sample builds, and the finished files of a release. -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>build-helper-maven-plugin</artifactId>
@@ -318,8 +340,66 @@
               </portNames>
             </configuration>
           </execution>
+
+          <!-- Only the release calls these two. They tell Maven which finished files belong to the project. -->
+          <execution>
+            <id>attach-finished</id>
+            <phase>none</phase>
+            <goals>
+              <goal>attach-artifact</goal>
+            </goals>
+            <configuration>
+              <artifacts>
+                <artifact>
+                  <file>${project.build.directory}/${project.build.finalName}.jar</file>
+                  <type>jar</type>
+                </artifact>
+                <artifact>
+                  <file>${project.build.directory}/${project.build.finalName}-sources.jar</file>
+                  <type>jar</type>
+                  <classifier>sources</classifier>
+                </artifact>
+                <artifact>
+                  <file>${project.build.directory}/${project.build.finalName}-javadoc.jar</file>
+                  <type>jar</type>
+                  <classifier>javadoc</classifier>
+                </artifact>
+              </artifacts>
+            </configuration>
+          </execution>
+          <execution>
+            <id>attach-signatures</id>
+            <phase>none</phase>
+            <goals>
+              <goal>attach-artifact</goal>
+            </goals>
+            <configuration>
+              <artifacts>
+                <artifact>
+                  <file>${project.build.directory}/${project.build.finalName}.pom.asc</file>
+                  <type>pom.asc</type>
+                </artifact>
+                <artifact>
+                  <file>${project.build.directory}/${project.build.finalName}.jar.asc</file>
+                  <type>jar.asc</type>
+                </artifact>
+                <artifact>
+                  <file>${project.build.directory}/${project.build.finalName}-sources.jar.asc</file>
+                  <type>jar.asc</type>
+                  <classifier>sources</classifier>
+                </artifact>
+                <artifact>
+                  <file>${project.build.directory}/${project.build.finalName}-javadoc.jar.asc</file>
+                  <type>jar.asc</type>
+                  <classifier>javadoc</classifier>
+                </artifact>
+              </artifacts>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
+
+      <!-- The sample builds in src/it/, each with a real Maven. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-invoker-plugin</artifactId>
@@ -341,6 +421,8 @@
             <target>${project.build.directory}</target>
             <token>${it.token}</token>
             <credential>${it.credential}</credential>
+            <version>${project.version}</version>
+            <repository>${settings.localRepository}</repository>
           </scriptVariables>
 
           <!-- The samples do not see the variables of the job or the computer that runs them. -->
@@ -349,6 +431,7 @@
             <PIA_ENDPOINT/>
             <PIA_AUDIENCE/>
             <PIA_ID_TOKEN/>
+            <PUBLISH_SBOM/>
             <ACTIONS_ID_TOKEN_REQUEST_URL/>
             <ACTIONS_ID_TOKEN_REQUEST_TOKEN/>
           </environmentVariables>

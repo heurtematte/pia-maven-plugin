@@ -1,0 +1,16 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <!-- Copies the plugin that docs/security.md calls for a check, with its libraries. The hook then adds them to the
+       folder that plays Maven Central. -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.example</groupId>
+  <artifactId>help</artifactId>
+  <version>1</version>
+  <packaging>pom</packaging>
+  <dependencies>
+    <dependency>
+      <groupId>org.apache.maven.plugins</groupId>
+      <artifactId>maven-help-plugin</artifactId>
+      <version>${version.maven-help-plugin}</version>
+    </dependency>
+  </dependencies>
+</project>

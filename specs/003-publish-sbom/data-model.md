@@ -51,6 +51,9 @@ Rules:
   property `pia.productName` or `pia.productVersion` too, because Maven then no longer tells the
   project's own value. It is not one if the command line, or an element in the project's own POM,
   decides.
+- The same is true if `settings.xml` sets `pia.skip`, `pia.skipSnapshots` or `pia.dryRun` to `false`
+  and any POM sets this property too. Otherwise, a profile could turn off without a word what a POM
+  turns on. It is no problem if the command line says `true`.
 - An element of the configuration, or a property on the command line that starts with `pia.`, is a
   problem if no goal of the plugin knows it. In other places, an unknown name leads only to a
   warning, once for each place: a property that starts with `pia.` in a POM or in an active profile

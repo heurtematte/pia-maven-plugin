@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Publishes the SBOMs of the project in the folder above. This POM has no parent, no extension and no library for the
+     plugin, so no other code can reach the identity token. The publication job starts Maven in this folder. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>org.example</groupId>
+  <artifactId>my-product-publish</artifactId>
+  <!-- Not used. The job takes the version of the product from the name of the tag. -->
+  <version>1</version>
+  <packaging>pom</packaging>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.eclipse.csi</groupId>
+        <artifactId>pia-maven-plugin</artifactId>
+        <version>1.0.0</version>
+        <configuration>
+          <endpoint>https://pia.example.org</endpoint>
+          <audience>pia.example.org</audience>
+          <sboms>
+            <sbom>
+              <file>../core/target/bom.json</file>
+              <productName>my-core</productName>
+            </sbom>
+            <sbom>
+              <file>../api/target/bom.json</file>
+              <productName>my-api</productName>
+            </sbom>
+          </sboms>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

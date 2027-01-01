@@ -569,6 +569,7 @@ plugin sets everything that matters instead of trusting the defaults:
 | `Authenticator` | Never | With one, Java 17 and 21 remove the `Authorization` header from the request. It also sent the password to a proxy that offered Digest, and a wrong password four times |
 | `User-Agent` | `pia-maven-plugin` | The default shows the exact version of Java |
 | Answer | At most 64 KiB are read | An endless answer filled the memory |
+| Thread | Each call waits in a thread of its own, not with `sendAsync` | `sendAsync` delivers the answer in the threads that all plugins of the build share. While these were busy, an accepted upload looked like one without an answer, with Java 17, 21 and 25 |
 | TLS and host name | Own context, explicit check | R15 |
 | Proxy | Always set, or explicitly none | R16 |
 
@@ -1360,6 +1361,11 @@ a version without publishing it. It is meant for the first real test. For the li
 GitHub's own merges always have this content was not tried. If not, the list also names a correct
 merge, and the run goes on.
 
+The guide of Maven Central says that it can only check a signature of the main key, not of a subkey.
+The design uses a subkey, so that the main key stays offline and can revoke a stolen subkey. The
+target `rehearsal` shows whether Maven Central accepts it, before anything is published.
+`docs/release.md` says what to do if it does not.
+
 **Alternatives considered**:
 
 - *The official plugin with `autoPublish`*: one call would do everything. But the steps would not be
@@ -1492,7 +1498,7 @@ changed. A change of their wording is up to the maintainers.
 | 003, FR-010, FR-013 and SC-007 | A parent POM with the complete configuration can itself be a module of the build. Its list then counts for the root project and for this module | An entry can then select a file twice or find none, and the publication fails. The documentation asks such a project to write the list into the POM of its root project |
 | 003, FR-011 and FR-016 | The draft of CycloneDX 2.0 identifies itself with `specFormat` instead of `bomFormat` | "Identifies itself as CycloneDX" means `bomFormat`, as in all published versions up to 1.7. Another form needs a new version of the plugin |
 | 003, FR-012 | Maven's scanner also knows `%regex[...]` | Not supported. The notation is `*`, `**` and `?` |
-| 003, FR-014 | The POM that names the modules can lie in a folder next to them without being their parent. A build that is started in the folder of a module cannot find it. The same is true for a POM in a folder above that is not a parent and names the module with a property | Such a module counts as a root project, so an inherited list or the default applies to it. The documentation says so |
+| 003, FR-014 | The POM that names the modules can lie in a folder next to them without being their parent. A build that is started in the folder of a module cannot find it. In a POM in a folder above that is not a parent, the value of a property is not known | A module of the first kind counts as a root project, so an inherited list or the default applies to it. A property of the second kind stands for any text, the safe side. The documentation says so |
 | 003, FR-016 | "Well-formed JSON" leaves open the encoding and repeated members | UTF-8 only. The values that the plugin reads may occur once |
 | 003, FR-016 | Each version of Java and Python knows other new printable characters | Such a character is left to PIA (R18) |
 | 003, FR-025 | A connection that is cut during the TLS handshake cannot always be told from one that is cut later. An early answer 413 to a large SBOM can be lost | Both are reported as "unknown", the safe side. The message gives the size of the SBOM |

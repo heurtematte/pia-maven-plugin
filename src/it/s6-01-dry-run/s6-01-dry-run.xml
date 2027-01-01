@@ -1,0 +1,10 @@
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <proxies>
+    <proxy>
+      <id>missing</id>
+      <protocol>https</protocol>
+      <host>127.0.0.1</host>
+      <port>@mock.forbidden.port@</port>
+    </proxy>
+  </proxies>
+</settings>

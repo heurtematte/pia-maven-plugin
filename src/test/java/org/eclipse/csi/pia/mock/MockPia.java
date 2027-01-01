@@ -197,6 +197,11 @@ public final class MockPia implements AutoCloseable {
         return http.getAddress().getPort();
     }
 
+    /** The port for HTTPS, for a test that needs the server without the proxy. Its certificate names other hosts. */
+    public int tlsPort() {
+        return https.getAddress().getPort();
+    }
+
     public int proxyPort() {
         return proxy.port();
     }

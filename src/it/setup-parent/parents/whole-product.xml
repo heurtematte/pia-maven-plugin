@@ -1,0 +1,33 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <!-- The root POM of a product with several modules. A project in another repository has it as its parent. -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.example</groupId>
+  <artifactId>whole-product</artifactId>
+  <version>5</version>
+  <packaging>pom</packaging>
+  <modules>
+    <module>server</module>
+  </modules>
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.eclipse.csi</groupId>
+          <artifactId>pia-maven-plugin</artifactId>
+          <version>@project.version@</version>
+          <configuration>
+            <endpoint>http://127.0.0.1:@mock.port@/${sample}</endpoint>
+            <audience>pia.example.org</audience>
+            <allowHttpOnLoopback>true</allowHttpOnLoopback>
+            <sboms>
+              <sbom>
+                <file>target/bom.json</file>
+                <productName>Whole Product</productName>
+              </sbom>
+            </sboms>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>

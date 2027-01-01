@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# The Maven of the tests: the real one, with the address of the server of the case in place of Maven
+# Central. A call that would use the official plugin without this address, or the GnuPG of the
+# computer, does not start.
+arguments=()
+address=
+for argument in "$@"; do
+  if [ "$argument" = -DcentralBaseUrl=https://central.sonatype.com ]; then
+    address=http://$TEST_SERVER/central.sonatype.com
+    argument=-DcentralBaseUrl=$address
+  fi
+  arguments+=("$argument")
+done
+case " $* " in
+  *:central-publishing-maven-plugin:*) [ -n "$address" ] || exit 97 ;;
+  *:maven-gpg-plugin:*) [[ " $* " == *" -Dgpg.signer=bc "* ]] || exit 97 ;;
+esac
+# A case can have libraries of its own, in a folder that Maven only reads.
+if [ -n "${TEST_LIBRARIES:-}" ]; then arguments+=("-Dmaven.repo.local.tail=$TEST_LIBRARIES"); fi
+echo "$TEST_JOB: $*" >>"$TEST_FOLDER/maven.log"
+exec "$TEST_MAVEN" "-Dmaven.repo.local=$TEST_REPOSITORY" "${arguments[@]}"

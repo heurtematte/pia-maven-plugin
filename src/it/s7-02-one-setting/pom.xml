@@ -1,0 +1,26 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.example</groupId>
+    <artifactId>growing-parent</artifactId>
+    <version>2</version>
+    <relativePath/>
+  </parent>
+  <artifactId>my-product</artifactId>
+  <version>1.1.0</version>
+  <packaging>pom</packaging>
+  <properties>
+    <sample>s7-02-one-setting</sample>
+  </properties>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.eclipse.csi</groupId>
+        <artifactId>pia-maven-plugin</artifactId>
+        <configuration>
+          <enabled>true</enabled>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

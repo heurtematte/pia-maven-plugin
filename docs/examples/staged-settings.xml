@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Maven settings of the job that fetches the SBOMs of a staged release. Copy this file into the .mvn folder of the
+     project. Maven downloads everything from the repository in which the release has become public, here from Maven
+     Central. Never write the address of a staging repository into this file. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <mirrors>
+    <mirror>
+      <id>maven-central-only</id>
+      <mirrorOf>*</mirrorOf>
+      <url>https://repo.maven.apache.org/maven2</url>
+    </mirror>
+  </mirrors>
+</settings>

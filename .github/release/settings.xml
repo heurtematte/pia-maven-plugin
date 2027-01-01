@@ -1,0 +1,12 @@
+<!-- Maven settings of the release. They contain no value: the variables exist only in the step that uploads.
+     The server is not called `central`, because Maven also uses this ID for the repository from which it
+     downloads, and could then send the token there. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+  <servers>
+    <server>
+      <id>central-portal</id>
+      <username>${env.CENTRAL_USERNAME}</username>
+      <password>${env.CENTRAL_PASSWORD}</password>
+    </server>
+  </servers>
+</settings>

@@ -1,0 +1,13 @@
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <profiles>
+    <profile>
+      <id>ci</id>
+      <properties>
+        <pia.dryrun>true</pia.dryrun>
+      </properties>
+    </profile>
+  </profiles>
+  <activeProfiles>
+    <activeProfile>ci</activeProfile>
+  </activeProfiles>
+</settings>

@@ -1,0 +1,33 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.example</groupId>
+    <artifactId>parent-with-an-execution</artifactId>
+    <version>1</version>
+    <relativePath/>
+  </parent>
+  <artifactId>my-product</artifactId>
+  <version>1.1.0</version>
+  <packaging>pom</packaging>
+  <properties>
+    <sample>wrong-address</sample>
+  </properties>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.eclipse.csi</groupId>
+        <artifactId>pia-maven-plugin</artifactId>
+        <configuration>
+          <enabled>true</enabled>
+          <endpoint>http://127.0.0.1:${mock.port}/s7-03-own-values</endpoint>
+          <productName>Own Name</productName>
+          <sboms>
+            <sbom>
+              <file>target/bom.json</file>
+            </sbom>
+          </sboms>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
