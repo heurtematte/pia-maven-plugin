@@ -15,6 +15,8 @@ reports of weaknesses, and which settings the repository on GitHub needs.
 - Check that it corrects every diagram in [architecture.md](architecture.md) that it makes wrong,
   and that it adds an entry to [CHANGELOG.md](../CHANGELOG.md) if users notice the change.
 - Check whether it needs a [security review](#security-review-of-a-change).
+- Check whether it changes a threat or a protection in [threat-model.md](threat-model.md), and
+  whether it corrects this page too.
 - Check whether it makes one of the [accepted risks](#accepted-risks) larger.
 
 ### Merge

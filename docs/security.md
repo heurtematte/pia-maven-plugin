@@ -2,7 +2,9 @@
 
 A CI job proves with an identity token for which project it publishes. PIA gives everyone who
 presents this token the right to publish for the project. This page says which code can reach the
-token, how to protect it, and what a publication does not prove.
+token, how to protect it, and what a publication does not prove. The page
+[threat-model.md](threat-model.md) lists the threats, each with its protection and the test that
+proves it.
 
 ## Who can reach the token
 
