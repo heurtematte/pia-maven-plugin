@@ -299,11 +299,11 @@ both themes. Then run `accessibility`: 0 violations, 0 requests to other address
   research.md
 - [X] T053 [P] [US4] Create the footer with every element of FR-016, and the commit, the release and
   the run of FR-042, in `website/theme/`
-- [ ] T054 [P] [US4] Create `website/licenses.py` and, with it, `website/third-party.json`, with
+- [X] T054 [P] [US4] Create `website/licenses.py` and, with it, `website/third-party.json`, with
   `Part from others.name`, `Part from others.version`, `Part from others.license`, `Part from
   others.copyright`, `Part from others.text` and `Part from others.files` of data-model.md (R14). A
-  person reads the license of the one package that does not name it. Done except for this: `khroma`
-  has the license `NOASSERTION` until a person has read its text, and `check` warns about it
+  person reads the license of the one package that does not name it. The owner has confirmed on
+  2027-01-02 that the text of `khroma` 2.1.0 is the MIT license
 - [X] T055 [US4] Create the pages `licenses/` and `privacy/` for both versions in
   `website/build.py`, with the facts of FR-038 and "What the browser keeps" in pages.md
 - [X] T056 [US4] Add the checks "Parts of a page" and "Licenses" of website-commands.md to
