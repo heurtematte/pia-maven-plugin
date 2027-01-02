@@ -1,0 +1,7 @@
+{#- The header, and the menu of a narrow screen: the version and the repository. The file with the
+    same name in the theme would ask GitHub for the number of stars. -#}
+<a class="pia-repository" href="{{ config.repo_url }}" title="This project on GitHub">
+  <span class="md-icon" aria-hidden="true">{% include ".icons/material/github.svg" %}</span>
+  <span>{{ "Version " ~ config.extra.release if config.extra.shown == "release" else "Main branch" }}
+    on GitHub</span>
+</a>

@@ -1,0 +1,171 @@
+{
+  "files": [
+    {
+      "path": "assets/images/favicon.png",
+      "sha256": "023854c43fc4b25b795ee4951c8019e3de0593ffeb6f918b5d1f2a9b47a57cfe",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/javascripts/LICENSE",
+      "sha256": "96e02c0a35f47e9bd44133a881d8db8c6713d6bf2e165dad33ed4bf598700fa4",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/javascripts/bundle.3509a7a6.min.js",
+      "sha256": "3509a7a68b8fb07841ec17b5357503bcb187e90a0af83dd0b75e2ce2a54733d7",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/javascripts/git-revision-date-localized.592bf61f.min.js",
+      "sha256": "592bf61faa9934c9bef87479011680d1b235cdec659fe862a7042eb0bce3baf0",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/javascripts/workers/search.719e0d91.min.js",
+      "sha256": "719e0d9135f44800ba08866a9161e2f799413d25981bcd500e54f55dbc1d19e9",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/mermaid.min.js",
+      "sha256": "9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820",
+      "origin": "mermaid 12.4.1"
+    },
+    {
+      "path": "assets/stylesheets/classic/main.87aac699.min.css",
+      "sha256": "87aac69972f793849f46e65b0f3adaccf66acb9651d49e7c9f246d752c9ba954",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/stylesheets/classic/palette.813d4b3f.min.css",
+      "sha256": "813d4b3f9620efdf6930ed127ee971069678d9a5cd3c6fb89520672c748f67af",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/stylesheets/git-revision-date-localized.50f6a369.min.css",
+      "sha256": "50f6a369de31c15612ea96998ce9dfcd1cbed47cdeee11122e6a51f97ff3f4e6",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/stylesheets/modern/main.537d608f.min.css",
+      "sha256": "537d608f8f668f9bb4c76fa2dd2e7bb712b4e89afd11a7bc7e6febd53305716c",
+      "origin": "zensical-ui 0.0.47"
+    },
+    {
+      "path": "assets/stylesheets/modern/palette.b60ce83d.min.css",
+      "sha256": "b60ce83de5a200703da6ca8a1a3d388b6c69a39eceb45761ad65982b01af1007",
+      "origin": "zensical-ui 0.0.47"
+    }
+  ],
+  "inline": [
+    "sha256-/8wPdzX9q0NNJXyA5lzsLojXFpkeaXVxhbfkUOQaWy8=",
+    "sha256-1k+cE/L7r6AM8uU5UtI5AfAiFU03xos8an4mpgjXl3U=",
+    "sha256-9uW2Jkhzp6TQ6jc2N3G+SlLbiE6l6qshl2ND9ghPv+U=",
+    "sha256-DrEMJJ29sL7vIloQzly+VUGMxKcBTMII+OfW7Y8AkG4=",
+    "sha256-JlF8lvEsyytowMZoWCVqxE7iyTVtP+1IJ2/cYjLfbwk=",
+    "sha256-PLdFUfoPjEXAwbOHdkgQGKYOGVoP5EJ3zYDGqE6Vnec=",
+    "sha256-SQJld7DoXnVTjSLyDrkP/zVQywylrnXJE99ayiqyYxk=",
+    "sha256-z1swfGAJksQbXYsgY77mdqM8BKj/OfyeG2xYfTSGesc="
+  ],
+  "elements": [
+    "a",
+    "article",
+    "aside",
+    "blockquote",
+    "body",
+    "br",
+    "button",
+    "circle",
+    "code",
+    "details",
+    "div",
+    "em",
+    "footer",
+    "form",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "header",
+    "hr",
+    "img",
+    "input",
+    "label",
+    "li",
+    "link",
+    "main",
+    "meta",
+    "nav",
+    "ol",
+    "p",
+    "path",
+    "pre",
+    "rect",
+    "script",
+    "section",
+    "span",
+    "strong",
+    "summary",
+    "svg",
+    "table",
+    "tbody",
+    "td",
+    "th",
+    "thead",
+    "title",
+    "tr",
+    "ul"
+  ],
+  "attributes": [
+    "alt",
+    "aria-atomic",
+    "aria-expanded",
+    "aria-hidden",
+    "aria-label",
+    "aria-labelledby",
+    "autocomplete",
+    "checked",
+    "class",
+    "content",
+    "cx",
+    "cy",
+    "d",
+    "data-md-color-accent",
+    "data-md-color-media",
+    "data-md-color-primary",
+    "data-md-color-scheme",
+    "data-md-component",
+    "data-md-level",
+    "data-md-scrollfix",
+    "data-md-toggle",
+    "data-md-type",
+    "dir",
+    "fill",
+    "for",
+    "height",
+    "hidden",
+    "href",
+    "id",
+    "name",
+    "r",
+    "rel",
+    "role",
+    "rx",
+    "src",
+    "start",
+    "stroke",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-width",
+    "tabindex",
+    "target",
+    "title",
+    "type",
+    "viewbox",
+    "width",
+    "x",
+    "xmlns",
+    "y"
+  ]
+}

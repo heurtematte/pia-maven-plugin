@@ -1,0 +1,2 @@
+# Opens the pages in a browser. accessibility.txt names all its packages with their checksums.
+playwright==1.66.1

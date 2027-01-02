@@ -1,0 +1,27 @@
+{#- What comes from others. build.py takes it from third-party.json. -#}
+{% extends "main.html" %}
+
+{% block content %}
+  <h1>Third-party licenses</h1>
+  <p>This website contains fonts, icons and scripts from others. This page names each of them with its
+    version, its copyright and its license. Parts with the same text of the license stand together.
+    The logos belong to the Eclipse Foundation.</p>
+  <p>The license of the project itself is the
+    <a href="https://www.eclipse.org/legal/epl-2.0/">Eclipse Public License 2.0</a>.</p>
+  {% for group in page.meta.texts %}
+    <section class="pia-license" aria-label="{{ group.parts[0].name | e }}">
+      <ul>
+        {% for part in group.parts %}
+          <li><strong>{{ part.name | e }} {{ part.version | e }}</strong>,
+            {% if part.license == "NOASSERTION" %}the text below is the license
+            {%- else %}{{ part.license | e }}{% endif %}.
+            {{ part.copyright | e }}</li>
+        {% endfor %}
+      </ul>
+      <details>
+        <summary>Text of the license</summary>
+        <pre class="pia-license__text">{{ group.text | e }}</pre>
+      </details>
+    </section>
+  {% endfor %}
+{% endblock %}

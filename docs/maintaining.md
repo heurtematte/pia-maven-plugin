@@ -36,10 +36,12 @@ A pull request needs a security review before it is merged if it touches
 - the documented jobs in `docs/examples/` and their settings files,
 - `release.yml`, `dependency-graph.yml`, the job `snapshot` in `ci.yml`, `.github/release/` or
   `KEYS`,
+- `website.yml`, the folder `website/` or its entries in `dependabot.yml`, because a job of this
+  workflow can get an identity token, and the site shows commands that users copy,
 - in `pom.xml`, the runtime dependency or the entries of the three release plugins
   `maven-gpg-plugin`, `central-publishing-maven-plugin` and `build-helper-maven-plugin`.
 
-This is also true for the weekly pull request of Dependabot if it contains one of these changes.
+This is also true for the weekly pull requests of Dependabot if they contain one of these changes.
 Some of them never come with an update, such as those of `KEYS`, of the release scripts and of the
 packages `json` and `text`.
 
@@ -60,8 +62,8 @@ no authorization. [security.md](security.md#a-snapshot-version-for-a-trial) says
 
 Once a week, Dependabot proposes new versions of the Maven dependencies, of the build plugins and of
 the GitHub Actions. A version is proposed when it is 7 days old. Minor and patch versions come in
-one pull request for Maven and one for GitHub Actions. Each major version comes alone. Security
-updates do not wait.
+one pull request for Maven and one for GitHub Actions. Each major version comes alone. Everything
+for the [website](#website) comes in a third one. Security updates do not wait.
 
 ### Judge an update
 
@@ -72,7 +74,9 @@ Passing checks do not prove that an update is harmless. Read what has changed.
 - GitHub raises no alert for a build plugin either. Only the weekly updates cover it.
 - These updates need a [security review](#security-review-of-a-change), also if they are a part of
   the weekly pull request: an action in `release.yml`, `dependency-graph.yml` or `docs/examples/`,
-  one of the three release plugins, and the runtime dependency.
+  one of the three release plugins, the runtime dependency, an action in `website.yml`, and
+  everything in the group `website`. How to read the last one is described
+  [below](#judge-an-update-of-the-website).
 
 ### Leave one update out of a group
 
@@ -122,6 +126,97 @@ The checksum is the SHA-512 that the Maven project publishes next to each archiv
 Add an entry to the list in [ci.yml](../.github/workflows/ci.yml) and the version to the
 [README](../README.md). A unit test compares both with the POM.
 
+## Website
+
+The workflow [website.yml](../.github/workflows/website.yml) publishes the documentation after each
+change of the main branch and after each release. Nobody starts it. The
+[contract](../specs/004-documentation-site/contracts/publication.md) explains each job and why it is
+built in this way. [CONTRIBUTING.md](../CONTRIBUTING.md#the-website) says how to see and check the
+site on your own machine.
+
+The site shows the documents of the latest release first, and those of the main branch below
+`main/`. A correction therefore reaches the documents of a release only with the next release. Until
+then, it stands only in those of the main branch.
+
+### If a publication fails
+
+The previous site stays online. Open the run and read the message:
+
+| Message | What to do |
+| --- | --- |
+| "Nothing was published", as a notice, or "Nothing to publish" | Nothing. The main branch or Maven Central has something newer, and the run for it publishes the site |
+| "Nothing was published", as an error | The message names the reason. Correct it. Choose "Re-run failed jobs", within 7 days. After that, or if the message names the environment or a version, choose "Re-run all jobs" |
+| "The environment github-pages" | Compare the environment with [the settings](#settings-of-the-website) |
+| "Maven Central does not show version" | The version was not there after 20 minutes. Choose "Re-run all jobs" when Maven Central shows it |
+| "Somebody has moved the tag", or "no longer leads to" | See [A tag that somebody has moved](release.md#a-tag-that-somebody-has-moved) |
+| "The site shows version", and a lower one or none was found | Nobody can take a version back from Maven Central. Find out whether its tag is still on the main branch |
+| "The present site" | The site does not answer, or its `state.json` cannot be read. Try again later. If it stays like this, turn GitHub Pages off and on again. The next run then begins without a site |
+| A line that begins with the version and the name of a page | `check` has found something in this page. Correct the document or the program in a pull request |
+| "Result unknown" | See [below](#if-the-site-shows-something-foreign), step 2, and compare the archive by hand |
+| "Turn GitHub Pages off now" | See [below](#if-the-site-shows-something-foreign) |
+
+If a release has ended with a failure after Maven Central has published the version, no run starts
+for the site. The next change of the main branch brings this version to the site, and so does
+"Re-run all jobs" of the last run.
+
+### If the site shows something foreign
+
+These steps also apply if a version of the tool turns out to be malicious.
+
+1. Turn GitHub Pages off in the settings. This needs no run and no review.
+2. Open the run that `state.json` on the site or the message names. Keep its log and its artifacts.
+   The job `Publish the checked files` has compared the archive `github-pages-…` with the checksum
+   that the job `Check the files` has reported.
+3. Put the last good version of the tool into
+   [requirements.txt](../website/requirements.txt) through a reviewed pull request.
+4. Turn GitHub Pages on again directly before the merge, and look at the site after its run. Nobody
+   has tried whether GitHub shows the old files again in between.
+5. Report it as [SECURITY.md](../SECURITY.md) says.
+
+### Judge an update of the website
+
+Dependabot proposes the tool, Mermaid and the container image in one pull request. It needs a
+[security review](#security-review-of-a-change) before anybody runs it on their own machine.
+
+1. Read the changes of each package between the two versions, above all of `zensical`.
+2. If the check `Website` fails because of unknown files, take its artifact `known-files`. Compare
+   it with [known-files.json](../website/known-files.json), and find the origin of each new entry in
+   the package. Only then put it into the repository.
+3. If a page of the latest release fails, its documents cannot change any more. An entry in
+   [exceptions.json](../website/exceptions.json) allows one page of one release, with a reason. It
+   never allows an unknown file, another example or another address. Remove it when `check` says
+   that nobody needs it any more.
+4. Run `python3 website/website.py licenses`, and read the license of each new part.
+5. Repeat the [check of the accessibility](#check-the-accessibility).
+
+A new major version of Mermaid is not proposed, because the theme has to support it first. Its
+security updates still come.
+
+### Warn the readers
+
+A notice in [security-notices.json](../website/security-notices.json) stands above every page of the
+releases that it names, for example after a key was stolen. It needs a date, the versions, a short
+text and a link. It changes nothing else, and it describes only what is
+[public already](#answer-a-report-of-a-weakness). Remove it when it no longer applies.
+
+### Check the accessibility
+
+Before the first publication, and before each change of the theme or of the version of the tool is
+merged:
+
+1. Run `python3 website/website.py accessibility`. It opens every page in both themes and in two
+   widths.
+2. Reach everything with the keyboard, and see where the focus is.
+3. Then listen to one page of each kind with a screen reader.
+4. Use the menu with a width of 360 pixels.
+5. Look at each diagram in both themes, and compare it with the text next to it.
+
+Write the result into this table:
+
+| Date | Version of the tool | Screen reader and browser | Result and name |
+| --- | --- | --- | --- |
+| | | | |
+
 ## Follow PIA
 
 When a release of PIA changes its API or its threat model, compare the
@@ -138,6 +233,9 @@ then corrected.
 | --- | --- |
 | AR-001 and AR-002 of the protection of the token | [Specification 001](../specs/001-secure-token-handling/spec.md#accepted-risks) |
 | AR-001 of the publication | [Specification 003](../specs/003-publish-sbom/spec.md#accepted-risks) |
+| AR-001 of the website: the tool could change the text of a page | [Specification 004](../specs/004-documentation-site/spec.md#accepted-risks) |
+| AR-002 of the website: the publishing job can get an identity token that PIA accepts | The same |
+| AR-003 of the website: until the repository moves, the site is not on a domain of the Eclipse Foundation, although its [handbook](https://www.eclipse.org/projects/handbook/#trademarks-website) demands this. No agreement of the Foundation is on record | The same |
 | No red team has examined the specification of the checks | [Plan](../specs/003-publish-sbom/plan.md#constitution-check), "Quality gates of the constitution" |
 
 ## Answer a report of a weakness
@@ -187,6 +285,22 @@ Settings, Actions, General:
   protection, and private vulnerability reporting.
 - Off: "Automatic dependency submission", because it runs the code of unmerged pull requests with
   the right to write, and "Grouped security updates".
+
+### Settings of the website
+
+`website.yml` checks the second and the third line at the beginning of each run. Without these
+settings, every run fails.
+
+- Settings, Pages: the source of the site is "GitHub Actions".
+- Settings, Environments, `github-pages`: "Selected branches and tags" with one rule, the branch
+  `main`.
+- The same page: "Allow administrators to bypass configured protection rules" is off.
+- The same page: It has no secret and no variable.
+- Settings, Pages: "Enforce HTTPS" is on.
+
+| Repository | All five settings confirmed, date and name |
+| --- | --- |
+| | |
 
 ### People
 

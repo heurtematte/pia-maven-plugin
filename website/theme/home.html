@@ -1,0 +1,90 @@
+{#- The home page: the banner, and an entry for each area of the menu. -#}
+{% extends "main.html" %}
+
+{% macro icon(name) %}
+  <span class="pia-icon" aria-hidden="true">{% include ".icons/lucide/" ~ name ~ ".svg" %}</span>
+{% endmacro %}
+
+{% macro links(entries) %}
+  <ul>
+    {% for entry in entries %}
+      <li>
+        {% if entry.entries %}
+          <span class="pia-area__group">{{ entry.title }}</span>
+          {{ links(entry.entries) }}
+        {% else %}
+          <a href="{{ (entry.page ~ '/') | url }}">{{ entry.title }}</a>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+
+{% macro start(address, name, reader, title) %}
+  <li>
+    <a href="{{ address }}">
+      {{ icon(name) }}
+      <span class="pia-start__text">
+        <span class="pia-start__reader">{{ reader }}</span>
+        <span class="pia-start__title">{{ title }}</span>
+      </span>
+    </a>
+  </li>
+{% endmacro %}
+
+{% block htmltitle %}
+  <title>{{ config.site_name }}</title>
+{% endblock %}
+
+{#- The theme puts the menu below the banner. Here it comes first, as on every other page. -#}
+{% block tabs %}{% endblock %}
+
+{% block hero %}
+  {% include "partials/tabs.html" %}
+  <section class="pia-hero">
+    <div class="md-grid pia-hero__inner">
+      <div class="pia-hero__text">
+        <img class="pia-hero__logo" src="{{ 'assets/logo-white.png' | url }}" alt="Eclipse CSI"
+          width="1800" height="660">
+        <h1>{{ config.site_name }}</h1>
+        <p>Publishes the CycloneDX SBOMs of a Maven project to PIA from a CI job, without a password
+          or an API key.</p>
+        <p class="pia-hero__links">
+          <a class="pia-hero__link pia-hero__link--first" href="{{ 'get-started/' | url }}">
+            Get started</a>
+          <a class="pia-hero__link" href="#documentation">Documentation</a>
+        </p>
+      </div>
+      <nav class="pia-start" aria-labelledby="where-to-start">
+        <h2 id="where-to-start">Where to start</h2>
+        <ul>
+          {{ start('get-started/' | url, "rocket", "New users", "Publish a first SBOM") }}
+          {#- A version can lack the guides, and the page below them. -#}
+          {% for area in config.extra.areas if area.title == "Guides" %}
+            {{ start('#guides', "workflow", "Projects with a CI job", "Choose your CI platform") }}
+          {% endfor %}
+          {% if "parent-pom" in config.extra.pages %}
+            {{ start('parent-pom/' | url, "layers", "Maintainers of a parent POM",
+              "Configure many projects") }}
+          {% endif %}
+          {{ start('reporting/' | url, "shield-alert", "Security researchers",
+            "Report a vulnerability") }}
+        </ul>
+      </nav>
+    </div>
+  </section>
+{% endblock %}
+
+{% block content %}
+  <h2 id="documentation">From your first SBOM to every release</h2>
+  <p class="pia-lead">All the documentation, sorted by what you want to do.</p>
+  <div class="pia-areas">
+    {% for area in config.extra.areas %}
+      <section class="pia-area" id="{{ area.title | lower | replace(' ', '-') }}">
+        <h3>{{ icon(area.icon) }}{{ area.title }}</h3>
+        <p class="pia-area__text">{{ area.text }}</p>
+        {{ links(area.entries) }}
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}

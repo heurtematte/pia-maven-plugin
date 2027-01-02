@@ -1,0 +1,12 @@
+{#- The page for an address that does not exist. GitHub Pages shows it for every such address. -#}
+{% extends "main.html" %}
+
+{% block htmltitle %}
+  <title>Page not found - {{ config.site_name }}</title>
+{% endblock %}
+
+{% block content %}
+  <h1>Page not found</h1>
+  <p>This address does not exist. The document may have another name now, or it was removed. Look for
+    it in the menu or with the search, or begin on the <a href="{{ '.' | url }}">home page</a>.</p>
+{% endblock %}

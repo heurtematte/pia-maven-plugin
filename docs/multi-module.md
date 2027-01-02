@@ -32,7 +32,8 @@ build folder of the root project. Select this file in the root project:
 ```
 
 The same goal also writes an SBOM for each module. The plugin does not publish these, because
-nothing selects them.
+nothing selects them. The complete POM of such a root project is
+[examples/multi-module-pom.xml](examples/multi-module-pom.xml).
 
 ### One SBOM for each module
 

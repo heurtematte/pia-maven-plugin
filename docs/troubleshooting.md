@@ -174,9 +174,21 @@ expires.
 If the credential for a token request was exposed, somebody could obtain tokens with it as long as
 the job was running. Stop the job, and then do the same.
 
+## Ask a question
+
+Ask questions about the plugin in the [issues](../../../issues) of this repository. Look first
+whether somebody has asked the same. Name the version of the plugin, the CI platform and the lines
+of the message.
+
+Everybody can read the issues. Never write an identity token, a password or a key there, and read
+the lines of a log before you copy them.
+
+The administrators of your PIA installation answer questions about the registration of your project
+and its products.
+
 ## Report a mistake in the plugin
 
-If the message says that an unexpected error has occurred, report it to the developers with the
-lines of the message. They contain the kind of the error and its place in the code, but not its
-text, because this text could contain a secret. Do not describe a weakness in a public report, see
-[SECURITY.md](../SECURITY.md).
+If the message says that an unexpected error has occurred, report it in the
+[issues](../../../issues) with the lines of the message. They contain the kind of the error and its
+place in the code, but not its text, because this text could contain a secret. Do not describe a
+weakness in a public report, see [SECURITY.md](../SECURITY.md).

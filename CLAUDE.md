@@ -17,6 +17,8 @@ then the specifications in `specs/`.
 | Everything, before a commit | `mvn verify` |
 | Correct the format | `mvn spotless:apply` |
 | Tests of the release | `bash .github/release/tests/run.sh [NAME...]` |
+| The website on this machine, with Docker | `python3 website/website.py serve --release none` |
+| Tests of the website, about 2 minutes | `python3 -m unittest discover --start-directory website/tests` |
 
 The skill `verify-change` says which of them a change needs. Two runs of Maven in the same folder
 disturb each other.
@@ -30,7 +32,9 @@ disturb each other.
 | `src/it/` | Sample builds with a real Maven. `setup-*` prepares files for the others |
 | `.github/release/` | The scripts of the release and their tests |
 | `docs/` | The documentation for users and maintainers |
+| `website/` | The programs, the theme and the tests of the website that shows `docs/` |
 | `specs/003-publish-sbom/` | The specification, the plan with the borders of the packages, the contracts and the open tasks |
+| `specs/004-documentation-site/` | The same for the website |
 
 Read only the part that the task needs. The documents are long.
 
@@ -39,7 +43,7 @@ Read only the part that the task needs. The documents are long.
 - **Bug fix, update or documentation**: a failing test first, then the smallest change.
 - **Change of a behavior that the specification already describes**: use the skill `change-note`.
 - **New feature**: the constitution demands the Spec Kit flow. Begin with `/speckit-specify`.
-- **The token, the connection, the release or a documented CI job**: also use the skill
+- **The token, the connection, the release, the website or a documented CI job**: also use the skill
   `sensitive-change`. The complete list is in
   [maintaining.md](docs/maintaining.md#security-review-of-a-change).
 - Tests, documentation and behavior change together. [CONTRIBUTING.md](CONTRIBUTING.md) says what

@@ -19,6 +19,9 @@ Look at `git status --short`, and run only what belongs to the changed files.
 | `docs/`, a Markdown file in the main folder, `.github/workflows/`, `dependabot.yml` | `mvn test '-Dtest=org/eclipse/csi/pia/project/**'` |
 | `docs/examples/` | The line above while working, then the complete `mvn verify`, because many samples take their commands from these files |
 | `.github/release/`, `release.yml`, the release part of `pom.xml` | `bash .github/release/tests/run.sh NAME`, with the cases in `.github/release/tests/cases/` that fit. Also the rules of the project, as for `docs/` |
+| `website/`, `docs/`, or another document of the site | `python3 website/website.py build --rehearse-release` and then `python3 website/website.py check target/website/files`. They see only what is committed |
+| A program in `website/` | In `website/tests/`: `python3 -m unittest test_NAME`, with the tests of the changed unit |
+| The theme or the version of the tool | `python3 website/website.py accessibility`, which needs Docker and a browser |
 
 The sample builds need `setup-*` each time.
 
@@ -26,9 +29,11 @@ The sample builds need `setup-*` each time.
 
 1. Run `mvn verify`.
 2. If a release file changed, also run `bash .github/release/tests/run.sh` without a name.
-3. If the change concerns time limits, parallel work, servers or processes, repeat step 1 with few
+3. If something in `website/` or `website.yml` changed, also run
+   `python3 -m unittest discover --start-directory website/tests`. It needs Docker or Podman.
+4. If the change concerns time limits, parallel work, servers or processes, repeat step 1 with few
    processors, as in CI. On Linux: `taskset --cpu-list 0-3 mvn verify`.
-4. If the change uses another function of Java or Maven, or changes `pom.xml`, run step 1 with the
+5. If the change uses another function of Java or Maven, or changes `pom.xml`, run step 1 with the
    oldest and the newest pair of versions in `.github/workflows/ci.yml`. If a version is not
    installed, say so and leave this pair to CI. Do not install anything without asking.
 

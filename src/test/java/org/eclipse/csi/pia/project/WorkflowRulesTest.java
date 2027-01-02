@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +40,21 @@ class WorkflowRulesTest {
 
     /** The job in {@code ci.yml} that stores the SNAPSHOT version. */
     private static final String SNAPSHOT = "snapshot";
+
+    /** The job in {@code ci.yml} that checks the website, and all commands that it runs. */
+    private static final String WEBSITE = "website";
+
+    private static final List<String> WEBSITE_COMMANDS =
+            List.of("python3 -m unittest discover --start-directory website/tests", """
+            python3 website/website.py build
+            python3 website/website.py check target/website/files""", """
+            python3 website/website.py build --rehearse-release
+            python3 website/website.py check target/website/files""");
+
+    /** The only other workflow with a job that can write, and this job. */
+    private static final String WEBSITE_FILE = "website.yml";
+
+    private static final String PUBLISH = "publish";
 
     /** Triggers that give a workflow more rights than the code of a pull request may have. */
     private static final Set<String> FORBIDDEN_TRIGGERS =
@@ -70,14 +86,19 @@ class WorkflowRulesTest {
         try {
             Map<String, Object> workflow = Yaml.parse(text);
             checkEveryWorkflow(problems, workflow, text);
+            checkTheTriggers(problems, workflow, file.equals(WEBSITE_FILE));
             if (file.equals("ci.yml")) {
                 checkTheChecks(problems, workflow);
+                checkTheWebsite(problems, map(workflow, "jobs"));
                 checkTheSnapshot(problems, map(map(workflow, "jobs"), SNAPSHOT));
             }
             if (file.equals("dependency-graph.yml")) {
                 checkTheListOfDependencies(problems, text);
             } else if (!file.equals("release.yml")) {
-                checkThatNothingIsAtRisk(problems, workflow, file.equals("ci.yml"));
+                checkThatNothingIsAtRisk(
+                        problems,
+                        workflow,
+                        Map.of("ci.yml", SNAPSHOT, WEBSITE_FILE, PUBLISH).getOrDefault(file, ""));
             }
         } catch (IllegalArgumentException e) {
             problems.add(e.getMessage());
@@ -88,9 +109,6 @@ class WorkflowRulesTest {
     private static void checkEveryWorkflow(List<String> problems, Map<String, Object> workflow, String text) {
         require(problems, Map.of().equals(workflow.get("permissions")), "the workflow has rights");
         require(problems, "none".equals(workflow.get("cache-mode")), "cache-mode is not none");
-        texts(workflow.get("on"))
-                .filter(FORBIDDEN_TRIGGERS::contains)
-                .forEach(trigger -> problems.add("the trigger " + trigger + " is forbidden"));
         require(
                 problems,
                 texts(workflow).noneMatch(value -> value.equals("run-id") || value.contains("gh run download")),
@@ -150,13 +168,31 @@ class WorkflowRulesTest {
         }
     }
 
-    /** SEC-009a: outside of {@code release.yml}, no workflow has anything that the code of a stranger could abuse. */
+    /**
+     * 004, FR-033: only the website may start after another workflow, and only after a release on the main branch.
+     * {@link WebsiteWorkflowRulesTest} compares the condition that says which run counts.
+     */
+    private static void checkTheTriggers(List<String> problems, Map<String, Object> workflow, boolean isWebsite) {
+        boolean afterARelease = map(workflow, "on")
+                .getOrDefault("workflow_run", "")
+                .equals(Map.of(
+                        "workflows", List.of("Release"), "types", List.of("completed"), "branches", List.of("main")));
+        texts(workflow.get("on"))
+                .filter(FORBIDDEN_TRIGGERS::contains)
+                .filter(trigger -> !(isWebsite && afterARelease && trigger.equals("workflow_run")))
+                .forEach(trigger -> problems.add("the trigger " + trigger + " is forbidden"));
+    }
+
+    /**
+     * SEC-009a: outside of {@code release.yml}, no workflow has anything that the code of a stranger could abuse. Other
+     * rules compare the steps of the job that is an exception.
+     */
     private static void checkThatNothingIsAtRisk(
-            List<String> problems, Map<String, Object> workflow, boolean withSnapshot) {
+            List<String> problems, Map<String, Object> workflow, String exception) {
         map(workflow, "jobs")
                 .forEach((id, job) -> require(
                         problems,
-                        withSnapshot && id.equals(SNAPSHOT)
+                        id.equals(exception)
                                 || map(job, "permissions").entrySet().stream()
                                         .allMatch(right -> right.getValue().equals("read")
                                                 && !right.getKey().equals("id-token")),
@@ -202,6 +238,43 @@ class WorkflowRulesTest {
                 problems,
                 map(workflow, "on").equals(Map.of("pull_request", "", "push", Map.of("branches", List.of("main")))),
                 "it does not check every pull request and every change on main");
+    }
+
+    /**
+     * 004, FR-026 and FR-027: both versions of the website are built and checked as they would be published. The job
+     * can read the source and nothing else.
+     */
+    private static void checkTheWebsite(List<String> problems, Map<String, Object> jobs) {
+        if (!jobs.containsKey(WEBSITE)) {
+            problems.add("there is no job " + WEBSITE);
+            return;
+        }
+        Object job = jobs.get(WEBSITE);
+        String name = "job " + WEBSITE + ": ";
+        require(problems, map(job, "permissions").equals(Map.of("contents", "read")), name + "it has other rights");
+        require(problems, value(job, "if").equals(""), name + "it does not always run");
+        List<?> steps = list(job, "steps");
+        require(
+                problems,
+                steps.stream()
+                        .map(step -> value(step, "run").toString().strip())
+                        .filter(run -> !run.isEmpty())
+                        .toList()
+                        .equals(WEBSITE_COMMANDS),
+                name + "it runs other commands");
+        require(
+                problems,
+                steps.stream()
+                        .map(step -> value(step, "uses").toString().replaceFirst("@.*", ""))
+                        .filter(action -> !action.isEmpty())
+                        .toList()
+                        .equals(List.of("actions/checkout", "actions/upload-artifact")),
+                name + "it uses other actions");
+        require(
+                problems,
+                texts(job).noneMatch(text -> text.contains("github.token"))
+                        && !texts(job).anyMatch("env"::equals),
+                name + "a step has a token or a variable");
     }
 
     /**
@@ -275,7 +348,10 @@ class WorkflowRulesTest {
     private static List<String> problemsOfTheUpdates(String text) {
         List<String> problems = new ArrayList<>();
         Map<String, Object> file = Yaml.parse(text);
-        List<?> updates = list(file, "updates");
+        List<?> all = list(file, "updates");
+        checkTheUpdatesOfTheWebsite(problems, file, all);
+        List<?> updates =
+                all.stream().filter(update -> !belongsToTheWebsite(update)).toList();
         require(
                 problems,
                 updates.stream()
@@ -359,6 +435,55 @@ class WorkflowRulesTest {
         return problems;
     }
 
+    private static boolean belongsToTheWebsite(Object update) {
+        return texts(update).anyMatch(text -> text.contains(WEBSITE));
+    }
+
+    /**
+     * 004, R13: one pull request in a week for the tool of the website, its Mermaid and its container image. Everything
+     * is fixed, because another entry can hold back updates without a word.
+     */
+    private static void checkTheUpdatesOfTheWebsite(List<String> problems, Map<String, Object> file, List<?> updates) {
+        require(
+                problems,
+                map(file, "multi-ecosystem-groups")
+                        .equals(Map.of(WEBSITE, Map.of("schedule", Map.of("interval", "weekly")))),
+                WEBSITE + ": there is not one weekly group");
+        List<?> found =
+                updates.stream().filter(WorkflowRulesTest::belongsToTheWebsite).toList();
+        require(
+                problems,
+                found.stream()
+                        .map(update -> value(update, "package-ecosystem"))
+                        .toList()
+                        .equals(List.of("pip", "npm", "docker")),
+                WEBSITE + ": it does not cover pip, npm and docker, each of them once");
+        for (Object update : found) {
+            Map<String, Object> right = new HashMap<>(Map.of(
+                    "package-ecosystem",
+                    value(update, "package-ecosystem"),
+                    "directory",
+                    "/website",
+                    "patterns",
+                    List.of("*"),
+                    "multi-ecosystem-group",
+                    WEBSITE,
+                    "cooldown",
+                    Map.of("default-days", "7")));
+            if (value(update, "package-ecosystem").equals("npm")) {
+                // The theme does not support a new major version by itself. Security updates still come.
+                right.put(
+                        "ignore",
+                        List.of(Map.of(
+                                "dependency-name", "mermaid", "update-types", List.of("version-update:semver-major"))));
+            }
+            require(
+                    problems,
+                    update.equals(right),
+                    WEBSITE + ": the entry for " + value(update, "package-ecosystem") + " is not the fixed one");
+        }
+    }
+
     private static boolean isListOfExactVersions(List<?> versions) {
         return !versions.isEmpty()
                 && versions.stream().allMatch(version -> version.toString().matches("(?i)\\d+([.-](?!x\\b)\\w+)*"));
@@ -419,16 +544,35 @@ class WorkflowRulesTest {
                 name: Workflow files
                 timeout-minutes: 15
                 permissions: {}
+              website:
+                name: Website
+                timeout-minutes: 15
+                permissions:
+                  contents: read # check out the source
+                steps:
+                  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+                    with:
+                      persist-credentials: false
+                  - run: python3 -m unittest discover --start-directory website/tests
+                  - run: |
+                      python3 website/website.py build
+                      python3 website/website.py check target/website/files
+                  - if: ${{ !cancelled() }}
+                    run: |
+                      python3 website/website.py build --rehearse-release
+                      python3 website/website.py check target/website/files
+                  - if: ${{ failure() }}
+                    uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               required:
                 name: All checks passed
                 if: ${{ always() }}
-                needs: [verify, workflows]
+                needs: [verify, workflows, website]
                 timeout-minutes: 5
                 permissions: {}
                 steps:
                   - env:
                       RESULTS: ${{ join(needs.*.result, ' ') }}
-                    run: test "$RESULTS" = "success success"
+                    run: test "$RESULTS" = "success success success"
               snapshot:
                 name: SNAPSHOT version
                 needs: required
@@ -477,6 +621,10 @@ class WorkflowRulesTest {
 
     private static final String UPDATES = """
             version: 2
+            multi-ecosystem-groups:
+              website:
+                schedule:
+                  interval: weekly
             updates:
               - package-ecosystem: maven
                 directory: /
@@ -513,6 +661,27 @@ class WorkflowRulesTest {
                     group-by: dependency-name
                     patterns: ["*"]
                     update-types: [major]
+              - package-ecosystem: pip
+                directory: /website
+                patterns: ["*"]
+                multi-ecosystem-group: website
+                cooldown:
+                  default-days: 7
+              - package-ecosystem: npm
+                directory: /website
+                patterns: ["*"]
+                multi-ecosystem-group: website
+                cooldown:
+                  default-days: 7
+                ignore:
+                  - dependency-name: mermaid
+                    update-types: [version-update:semver-major]
+              - package-ecosystem: docker
+                directory: /website
+                patterns: ["*"]
+                multi-ecosystem-group: website
+                cooldown:
+                  default-days: 7
             """;
 
     @Test
@@ -600,14 +769,14 @@ class WorkflowRulesTest {
     @CsvSource(delimiter = '|', textBlock = """
             if: ${{ always() }}            | if: ${{ !cancelled() }}       | job required: it does not always run
             if: ${{ always() }}            | name-2: b                     | job required: it does not always run
-            needs: [verify, workflows]     | needs: [verify]               | job required: it does not need every other job
-            needs: [verify, workflows]     | name-2: b                     | job required: it does not need every other job
-            "success success"              | "success"                     | job required: it accepts another result than success success
-            "success success"              | ""                            | job required: it accepts another result than success success
-            "success success"              | "success skipped"             | job required: it accepts another result than success success
-            "success success"              | "success cancelled"           | job required: it accepts another result than success success
-            needs.*.result                 | needs.verify.result           | job required: it accepts another result than success success
-            'run: test "$RESULTS" = "success success"' | 'run: for r in $RESULTS; do test $r = success; done' | job required: it accepts another result than success success
+            needs: [verify, workflows, website] | needs: [verify, workflows]    | job required: it does not need every other job
+            needs: [verify, workflows, website] | name-2: b                     | job required: it does not need every other job
+            "success success success"      | "success success"             | job required: it accepts another result than success success success
+            "success success success"      | ""                            | job required: it accepts another result than success success success
+            "success success success"      | "success success skipped"     | job required: it accepts another result than success success success
+            "success success success"      | "success success cancelled"   | job required: it accepts another result than success success success
+            needs.*.result                 | needs.verify.result           | job required: it accepts another result than success success success
+            'run: test "$RESULTS" = "success success success"' | 'run: for r in $RESULTS; do test $r = success; done' | job required: it accepts another result than success success success
             'name: Java 17'                | 'continue-on-error: true'     | a check that fails counts as passed
             All checks passed              | Checks                        | there is not exactly one job All checks passed
             '  pull_request:'              | '  workflow_dispatch:'        | it does not check every pull request and every change on main
@@ -616,6 +785,77 @@ class WorkflowRulesTest {
             """)
     void refusesChecksThatLetAFailurePass(String right, String wrong, String problem) {
         assertEquals(List.of("ci.yml: " + problem), problems("ci.yml", harm(CI, right, wrong)));
+    }
+
+    /** 004, FR-026. */
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            'contents: read # check'       | 'contents: read # check\n      packages: read # x' | it has other rights
+            '  website:\n    name: Website\n' | '  website:\n    name: Website\n    if: ${{ github.event_name == ''push'' }}\n' | it does not always run
+            'build --rehearse-release'     | build                         | it runs other commands
+            discover --start-directory website/tests | --version           | it runs other commands
+            '  - run: python3 -m unittest' | '  - run: curl https://example.org\n      - run: python3 -m unittest' | it runs other commands
+            actions/upload-artifact@       | actions/cache@                | it uses other actions
+            '  - if: ${{ !cancelled() }}'  | '  - env:\n          A: ${{ github.token }}\n        if: ${{ !cancelled() }}' | a step has a token or a variable
+            """)
+    void refusesAJobForTheWebsiteThatChecksLessOrCanDoMore(String right, String wrong, String problem) {
+        List<String> problems = problems("ci.yml", harm(CI, right, wrong));
+
+        assertTrue(problems.contains("ci.yml: job website: " + problem), problems.toString());
+    }
+
+    @Test
+    void refusesChecksWithoutTheWebsite() {
+        String harmed = harm(CI, "  website:\n", "  other:\n").replace("workflows, website]", "workflows, other]");
+
+        assertEquals(List.of("ci.yml: there is no job website"), problems("ci.yml", harmed));
+    }
+
+    /** 004, FR-033 and FR-036. */
+    private static final String SITE = """
+            name: Website
+            on:
+              workflow_run:
+                workflows: [Release]
+                types: [completed]
+                branches: [main]
+            permissions: {}
+            cache-mode: none
+            jobs:
+              build:
+                timeout-minutes: 5
+                permissions:
+                  contents: read # check out the source
+              publish:
+                timeout-minutes: 5
+                permissions:
+                  pages: write # publish
+                  id-token: write # GitHub Pages demands it
+            """;
+
+    @Test
+    void onlyTheWebsiteMayStartAfterAReleaseAndPublish() {
+        assertEquals(List.of(), problems("website.yml", SITE));
+        assertEquals(
+                List.of(
+                        "other.yml: the trigger workflow_run is forbidden",
+                        "other.yml: job publish: it has a right to write or id-token"),
+                problems("other.yml", SITE));
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            workflows: [Release]           | workflows: [Release, CI]      | the trigger workflow_run is forbidden
+            workflows: [Release]           | workflows: [Other]            | the trigger workflow_run is forbidden
+            types: [completed]             | types: [requested]            | the trigger workflow_run is forbidden
+            '    branches: [main]\n'       | ''                            | the trigger workflow_run is forbidden
+            '  workflow_run:'              | '  pull_request_target:\n  workflow_run:' | the trigger pull_request_target is forbidden
+            contents: read                 | id-token: write               | job build: it has a right to write or id-token
+            contents: read                 | pages: write                  | job build: it has a right to write or id-token
+            'name: Website'                | 'name: Website ${{ secrets.TOKEN }}' | it uses a secret
+            """)
+    void refusesAWebsiteThatCanDoMore(String right, String wrong, String problem) {
+        assertEquals(List.of("website.yml: " + problem), problems("website.yml", harm(SITE, right, wrong)));
     }
 
     /** 002, FR-010 and FR-021. */
@@ -686,7 +926,7 @@ class WorkflowRulesTest {
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource(delimiter = '|', textBlock = """
             package-ecosystem: maven       | package-ecosystem: npm        | it does not cover Maven and GitHub Actions, each of them once;it proposes to raise the oldest supported version of Maven
-            interval: weekly               | interval: monthly             | maven: it is not weekly
+            'directory: /\n    schedule:\n      interval: weekly' | 'directory: /\n    schedule:\n      interval: monthly' | maven: it is not weekly
             default-days: 7                | default-days: 3               | maven: a version does not wait for 7 days
             default-days: 7                | 'default-days: 7\n      semver-major-days: 30' | maven: a version does not wait for 7 days
             '    directory: /'             | '    directory: /src'         | maven: it reads other folders
@@ -705,6 +945,13 @@ class WorkflowRulesTest {
             versions: ["2.1.0", "2.2.0-beta.1"] | versions: [">= 2.1.0"]   | maven: the rule for org.example:broken also ignores security updates
             '        versions: ["2.1.0", "2.2.0-beta.1"]\n' | ''          | maven: the rule for org.example:broken also ignores security updates
             versions: ["2.1.0", "2.2.0-beta.1"] | 'versions: ["2.x"]\n        update-types: [minor]' | maven: the rule for org.example:broken also ignores security updates
+            'website:\n    schedule:\n      interval: weekly' | 'website:\n    schedule:\n      interval: monthly' | website: there is not one weekly group
+            'website:\n    schedule:'      | 'site:\n    schedule:'        | website: there is not one weekly group
+            package-ecosystem: pip         | package-ecosystem: uv         | website: it does not cover pip, npm and docker, each of them once
+            'pip\n    directory: /website\n    patterns: ["*"]' | 'pip\n    directory: /website\n    patterns: ["zensical"]' | website: the entry for pip is not the fixed one
+            'docker\n    directory: /website\n' | 'docker\n    directory: /website\n    open-pull-requests-limit: 0\n' | website: the entry for docker is not the fixed one
+            [version-update:semver-major]  | [version-update:semver-major, version-update:semver-minor] | website: the entry for npm is not the fixed one
+            '\n        update-types: [version-update:semver-major]' | '' | website: the entry for npm is not the fixed one
             """)
     void refusesUpdatesThatBreakARule(String right, String wrong, String problems) {
         assertEquals(List.of(problems.split(";")), problemsOfTheUpdates(harm(UPDATES, right, wrong)));

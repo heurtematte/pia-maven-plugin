@@ -42,6 +42,7 @@ class ExampleVersionsTest {
                 "README.md",
                 "docs/publishing.md",
                 "docs/examples/project-pom.xml",
+                "docs/examples/multi-module-pom.xml",
                 "docs/examples/publish/pom.xml",
                 "docs/examples/parent-pom.xml",
                 "docs/examples/github-actions.yml",

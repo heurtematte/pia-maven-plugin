@@ -1,6 +1,6 @@
 ---
 name: sensitive-change
-description: Steps for a change that touches the identity token, the connection to PIA, text from outside, the release or a documented CI job of this repository. Use before changing the packages identity, transport, service, json or text, the classes EndOfBuild, MavenProxy, Publication or PublicationFailure, docs/examples, release.yml, dependency-graph.yml, .github/release, KEYS, or the runtime dependency and the release plugins in pom.xml.
+description: Steps for a change that touches the identity token, the connection to PIA, text from outside, the release, the publication of the website or a documented CI job of this repository. Use before changing the packages identity, transport, service, json or text, the classes EndOfBuild, MavenProxy, Publication or PublicationFailure, docs/examples, release.yml, dependency-graph.yml, .github/release, KEYS, website.yml, website/ or its entries in dependabot.yml, or the runtime dependency and the release plugins in pom.xml.
 ---
 
 # Make a sensitive change
@@ -27,7 +27,8 @@ Read for it, and only as far as the change needs:
 
 - Principle I of `.specify/memory/constitution.md`
 - `.specify/extensions/security-review/docs/memory/lessons.md`, the headings first
-- the contract in `specs/003-publish-sbom/contracts/` that belongs to the part
+- the contract in `specs/003-publish-sbom/contracts/` that belongs to the part, or for the website
+  `specs/004-documentation-site/contracts/publication.md`
 - the current code of PIA, if the change relies on its behavior
 
 **Stop and ask the user** if the change moves a trust boundary: another address can receive the
@@ -45,7 +46,8 @@ the log, the messages of exceptions, the reports and the debug output of Maven (
 
 - One subject for each pull request. No cleaning up next to it.
 - Refuse in case of doubt: a value that cannot be read stops the publication.
-- Keep the borders of the packages. Only `transport` opens a connection.
+- Keep the borders of the packages. Only `transport` opens a connection. In `website/`, only
+  `network.py` does.
 - No redirect is followed. An upload is repeated only if there was no connection. A lost answer is
   reported as unknown.
 

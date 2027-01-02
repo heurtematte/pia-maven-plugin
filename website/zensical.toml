@@ -1,0 +1,48 @@
+# The settings of the tool that stay the same. build.py adds the address, the menu and the version.
+[project]
+site_name = "Eclipse PIA Maven Plugin™"
+site_description = "Publishes the SBOMs of a Maven project to PIA."
+extra_css = ["assets/style.css"]
+extra_javascript = ["assets/script.js"]
+
+[project.extra]
+generator = false
+# The icons of the footer. build.py puts the repository in front of them.
+social = [
+  { icon = "lucide/landmark", name = "Eclipse CSI at the Eclipse Foundation", link = "https://projects.eclipse.org/projects/technology.csi" },
+  { icon = "lucide/shield-alert", name = "Security at the Eclipse Foundation", link = "https://www.eclipse.org/security/" },
+]
+
+[project.theme]
+custom_dir = "theme"
+# No font from Google. style.css names our own.
+font = false
+favicon = "assets/favicon.ico"
+features = [
+  "navigation.tabs",
+  "navigation.sections",
+  "navigation.top",
+  "content.code.copy",
+]
+
+# Without a choice of the reader, the setting of the system decides.
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to the dark theme"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to the light theme"
+
+[project.markdown_extensions]
+toc.permalink = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]

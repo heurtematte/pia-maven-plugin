@@ -14,6 +14,7 @@ without a prefix belongs to 003.
 | `.github/workflows/ci.yml` | Checks every pull request and every change on the main branch. Stores the SNAPSHOT version of the main branch |
 | `.github/workflows/dependency-graph.yml` | Reports the complete list of Maven dependencies to GitHub, only from the main branch |
 | `.github/workflows/release.yml` | Releases a version. The only workflow that knows the namespace and the credentials of Maven Central |
+| `.github/workflows/website.yml` | Publishes the website with the documentation, only from the main branch. The [contract of specification 004](../../004-documentation-site/contracts/publication.md) describes it |
 | `.github/release/` | The scripts that `release.yml` calls, and Maven settings without any value of a credential |
 | `SECURITY.md` | How to report a weakness, and which versions get a correction |
 | `.github/dependabot.yml` | Weekly updates |
@@ -26,7 +27,8 @@ without a prefix belongs to 003.
 - `cache-mode: none`: nothing restores or saves a cache. No job takes an artifact of another run
   (002, FR-012).
 - `actions/checkout` with `persist-credentials: false`. Every job has a time limit.
-- `pull_request_target`, `workflow_run` and `issue_comment` do not occur.
+- `pull_request_target`, `workflow_run` and `issue_comment` do not occur. The only exception is
+  `workflow_run` in `website.yml`, for the end of `release.yml` on the main branch (004, FR-033).
 - No command contains an expression such as `${{ inputs.tag }}`, because its value would become a
   part of the script. A step gets such a value as a variable. A workflow with commands sets
   `shell: bash` under `defaults`. Without it, GitHub goes on after a command that has failed inside
@@ -34,8 +36,9 @@ without a prefix belongs to 003.
   `commit=$(script)`. In `echo "commit=$(script)"` or `export commit=$(script)`, Bash goes on even
   if the script has failed.
 - Outside of `release.yml`, no workflow has a secret, `id-token` or a right to write. The only
-  exceptions are the right `contents: write` in `dependency-graph.yml` and the right
-  `packages: write` of the job `snapshot` in `ci.yml`.
+  exceptions are the right `contents: write` in `dependency-graph.yml`, the right `packages: write`
+  of the job `snapshot` in `ci.yml`, and the rights `pages: write` and `id-token: write` of the job
+  `publish` in `website.yml`, whose steps are fixed (004, FR-036).
 
 ## The checks (`ci.yml`)
 
@@ -50,6 +53,7 @@ previous one. On the main branch, every commit keeps its own run.
 | `Java 25, Maven 3.10.3, part 1` and `part 2` | The same | 15 minutes |
 | `Workflow files` | Checks the workflows, the examples for GitHub Actions, `dependabot.yml` and the POM | 15 minutes |
 | `Test of the release, edge s8` and `fc sec` | Runs the tests of the release scripts, divided into two jobs | 15 minutes |
+| `Website` | Tests the programs of the website, builds it as it would be published, and checks it ([specification 004](../../004-documentation-site/contracts/publication.md#the-checks-of-a-pull-request)) | 15 minutes |
 | `All checks passed` | Succeeds only if every other job has succeeded | 5 minutes |
 
 - `All checks passed` is the only check that the branch rule requires. Its name stays the same when
@@ -78,8 +82,9 @@ previous one. On the main branch, every commit keeps its own run.
   `zizmor` does not find workflows in `docs/examples/` by itself. The job also runs a small rule of
   our own. This rule refuses every right to write, `id-token` and every secret in every file of
   `.github/workflows/` except `release.yml`. The only exceptions are `dependency-graph.yml`, which
-  has to look exactly as [below](#the-list-of-dependencies-dependency-graphyml), and the job
-  [`snapshot`](#the-snapshot-version-snapshot), whose steps and rights are fixed.
+  has to look exactly as [below](#the-list-of-dependencies-dependency-graphyml), the job
+  [`snapshot`](#the-snapshot-version-snapshot), whose steps and rights are fixed, and the job
+  `publish` in `website.yml`, which has to look exactly as in `WebsiteWorkflowRulesTest`.
 - The same job checks the POM with the script of [`verify`](#what-verify-requires). If only a
   release found a wrong entry, its number would be lost, because the protected tag exists by then.
 - The tests of the release scripts use a throwaway key and local servers.
@@ -131,6 +136,8 @@ update of this action therefore needs a security review.
 - A version is proposed when it is 7 days old. Security updates do not wait.
 - Minor and patch versions come in one pull request for each of the two. Each major version comes
   alone.
+- The tool for the website, its Mermaid and its container image come in one more pull request, with
+  a group over the ecosystems `pip`, `npm` and `docker` (002, FR-015; 004, R13).
 - `org.apache.maven:*` is ignored for version updates, always with `update-types`. A rule with
   `versions` or with a name alone would also hold back security updates.
 - The versions that the sample projects use are declared in the main POM, because Dependabot does

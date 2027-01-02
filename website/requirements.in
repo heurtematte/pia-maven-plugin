@@ -1,0 +1,2 @@
+# The tool that builds the website. requirements.txt names all its packages with their checksums.
+zensical==0.1.8

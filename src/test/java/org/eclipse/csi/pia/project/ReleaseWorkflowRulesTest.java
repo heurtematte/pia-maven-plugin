@@ -432,7 +432,7 @@ class ReleaseWorkflowRulesTest {
                 .map(step -> value(step, "run").toString().strip())
                 .anyMatch("""
                         mvn --batch-mode --show-version test \\
-                          -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest,PartsOfTheChecksTest"""::equals));
+                          -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest,WebsiteWorkflowRulesTest,PartsOfTheChecksTest"""::equals));
     }
 
     // ---- Wrong versions of the file ----

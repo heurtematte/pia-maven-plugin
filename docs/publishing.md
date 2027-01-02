@@ -4,7 +4,7 @@ This page explains how a project publishes its SBOMs. Every option is described 
 [options.md](options.md).
 
 The plugin publishes SBOMs that already exist. Another plugin has to create them before, for example
-the CycloneDX Maven plugin.
+the CycloneDX Maven plugin, see [create-sbom.md](create-sbom.md).
 
 ## Two ways to publish
 

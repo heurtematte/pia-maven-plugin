@@ -153,7 +153,8 @@ final class Yaml {
             next++;
         }
         skipEmptyLines();
-        return block.toString();
+        // YAML keeps only one line break at the end of a block.
+        return block.toString().replaceFirst("\\n+$", "\n");
     }
 
     private void skipEmptyLines() {

@@ -3,6 +3,13 @@
 # under `ignore`.
 version: 2
 
+# One pull request for the tool of the website, its Mermaid and its container image. It needs a
+# security review and a check of the accessibility, so it is not mixed with the other updates.
+multi-ecosystem-groups:
+  website:
+    schedule:
+      interval: weekly
+
 updates:
   - package-ecosystem: maven
     directory: /
@@ -44,3 +51,28 @@ updates:
         group-by: dependency-name
         patterns: ["*"]
         update-types: [major]
+
+  - package-ecosystem: pip
+    directory: /website
+    patterns: ["*"]
+    multi-ecosystem-group: website
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: npm
+    directory: /website
+    patterns: ["*"]
+    multi-ecosystem-group: website
+    cooldown:
+      default-days: 7
+    ignore:
+      # The theme has to support a new major version first. Security updates still come.
+      - dependency-name: mermaid
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker
+    directory: /website
+    patterns: ["*"]
+    multi-ecosystem-group: website
+    cooldown:
+      default-days: 7

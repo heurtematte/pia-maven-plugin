@@ -184,3 +184,38 @@ For changes that are already on `main`, this comparison is empty, and the report
 both.
 
 **Evidence**: tested with Git 2.43.0 (SEC-042).
+
+## A job of its own does not isolate a tool
+
+On a runner of GitHub, every step can use `sudo` and read tokens from the memory of the runner. One
+of them manages the artifacts of the whole run and stays valid after the job. A container without a
+network closes this way, but not its output: the upload follows a link that the tool leaves there.
+
+**Rule**: install the packages of a tool first, without running their code. Then run the tool in a
+container without a network, rights or variables. Refuse links in its output before anything reads
+or uploads it.
+
+**Evidence**: the container and the links were tested with Docker and Python 3.14. The tokens and
+the upload come from a public analysis and from source code, not from a trial on GitHub (SEC-001 of
+2027-01-01).
+
+## A style sheet can show another command
+
+A style sheet can hide the text of a code block and show another one in its place. The text in the
+page stays correct, and so does every comparison of it.
+
+**Rule**: a check of a page also compares its style sheets, fonts, pictures and scripts, by their
+checksums.
+
+**Evidence**: tested with Chromium 161 (SEC-002 of 2027-01-01).
+
+## A browser and a parser read a page differently
+
+The HTML parser of Python saw no script inside `<svg><style>`, and the browser ran it. `'self'` in a
+Content Security Policy also allows the scripts of other projects on the same host.
+
+**Rule**: allow only known elements and attributes, never a list of forbidden ones. Compare the
+start of a page, with its policy, as bytes before a parser reads it. The policy names the folder of
+the site.
+
+**Evidence**: tested with Chromium 161 and Python 3.12 (SEC-003 of 2027-01-01).

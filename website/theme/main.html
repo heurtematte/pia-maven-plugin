@@ -1,0 +1,73 @@
+{#- Every page. The blocks are those of the theme of Zensical. -#}
+{% extends "base.html" %}
+
+{#- The policy comes first, because it protects only what follows it. `check` compares everything up to
+    its end. The rest is what the theme has here, without the parts that this website does not use. -#}
+{% block site_meta %}
+      <meta charset="utf-8">
+      <meta http-equiv="Content-Security-Policy" content="{{ config.extra.policy }}">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <meta name="description" content="{{ config.site_description | e }}">
+      {% if page.canonical_url %}<link rel="canonical" href="{{ page.canonical_url }}">{% endif %}
+      <link rel="icon" href="{{ config.theme.favicon | url }}">
+{% endblock %}
+
+{#- Without a text, this has to stay completely empty, or the theme shows an empty line. -#}
+{% block announce -%}
+  {%- if config.extra.shown == "release" -%}
+    {%- for notice in config.extra.notices -%}
+      <p class="pia-notice"><strong>Security, {{ notice.date }}:</strong> {{ notice.text | e }}
+        <a href="{{ notice.link }}">Read more</a></p>
+    {%- endfor -%}
+  {%- elif not config.extra.release -%}
+    No version has been released yet. These pages describe the current state of the main branch.
+  {%- else -%}
+    {%- set about = page.meta if page.meta and page.meta.source else config.extra.unknown -%}
+    These pages describe the main branch, which is not released yet.
+    {% if about.other -%}
+      <a href="{{ about.other }}">Read version {{ config.extra.release }}</a>
+    {%- else -%}
+      <a href="{{ config.extra.github }}/tree/v{{ config.extra.release }}/docs">Read version
+        {{ config.extra.release }} on GitHub</a>
+    {%- endif -%}
+  {%- endif -%}
+{%- endblock %}
+
+{#- Without our own file, the theme would load Mermaid from another server. -#}
+{% block libs %}
+  {{ super() }}
+  {% if page.meta and page.meta.diagram %}
+    <script src="{{ 'assets/mermaid.min.js' | url }}"></script>
+  {% endif %}
+{% endblock %}
+
+{#- The version, the source and where to ask, at the end of every page. -#}
+{% block footer %}
+  {% set about = page.meta if page.meta and page.meta.source else config.extra.unknown %}
+  {% set release = config.extra.release %}
+  {% set github = config.extra.github %}
+  <section class="pia-about md-typeset" aria-label="About this page">
+    <div class="md-grid">
+      <p class="pia-version">
+        {% if config.extra.shown == "release" %}
+          This page describes version {{ release }}.
+          <a href="{{ about.other }}">Main branch</a> ·
+        {% else %}
+          This page describes the main branch.
+          {% if about.other %}
+            <a href="{{ about.other }}">Version {{ release }}</a> ·
+          {% elif release %}
+            <a href="{{ github }}/tree/v{{ release }}/docs">Version {{ release }} on GitHub</a> ·
+          {% endif %}
+        {% endif %}
+        {% if release %}<a href="{{ github }}/tags">Older versions on GitHub</a> ·{% endif %}
+        <a href="{{ about.source }}">Source of this page</a>
+      </p>
+      <p class="pia-contact"><strong>Ask a question or report a mistake</strong> in the
+        <a href="{{ github }}/issues">issues on GitHub</a>. Everybody can read them, so never
+        write a token, a password or a key there. If you have found a weakness,
+        <a href="{{ 'reporting/' | url }}">report it in private</a>.</p>
+    </div>
+  </section>
+  {{ super() }}
+{% endblock %}

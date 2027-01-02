@@ -1,0 +1,31 @@
+{#- The legal part of the footer, which the Eclipse Foundation demands for a project website. -#}
+<div class="md-copyright pia-legal">
+  <a class="pia-legal__logo" href="https://www.eclipse.org/">
+    <img class="pia-logo--light" src="{{ 'assets/foundation.svg' | url }}" alt="Eclipse Foundation"
+      width="283" height="91">
+    <img class="pia-logo--dark" src="{{ 'assets/foundation-white.svg' | url }}"
+      alt="Eclipse Foundation" width="282" height="91">
+  </a>
+  <p>pia-maven-plugin is an Eclipse Foundation project licensed under the
+    <a href="https://www.eclipse.org/legal/epl-2.0/">Eclipse Public License 2.0</a>.</p>
+  <p>Copyright © Eclipse Foundation AISBL. Eclipse®, Eclipse CSI™ and {{ config.site_name }} are
+    trademarks of Eclipse Foundation AISBL. Other names may be trademarks of their owners.</p>
+  <ul>
+    <li><a href="https://www.eclipse.org/">Eclipse Foundation</a></li>
+    <li><a href="https://www.eclipse.org/legal/privacy/">Privacy Policy</a></li>
+    <li><a href="https://www.eclipse.org/legal/terms-of-use/">Terms of Use</a></li>
+    <li><a href="https://www.eclipse.org/legal/compliance/">Compliance</a></li>
+    <li><a href="https://www.eclipse.org/legal/copyright/">Copyright Agent</a></li>
+    <li><a href="https://www.eclipse.org/legal/">Legal Resources</a></li>
+    <li><a href="{{ 'licenses/' | url }}">Third-party licenses</a></li>
+    <li><a href="{{ 'privacy/' | url }}">Privacy on this website</a></li>
+  </ul>
+  {#- So that everybody can compare the website with the repository. -#}
+  {%- set extra = config.extra %}
+  <p class="pia-state">Built from commit
+    <a href="{{ extra.github }}/commit/{{ extra.commit }}">{{ extra.commit[:7] }}</a>
+    {%- if extra.release %} and version
+      <a href="{{ extra.github }}/tree/v{{ extra.release }}">{{ extra.release }}</a>
+    {%- endif %}
+    {%- if extra.run %} in <a href="{{ extra.run }}">this run</a>{% endif %}.</p>
+</div>

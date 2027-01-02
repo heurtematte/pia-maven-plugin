@@ -1,0 +1,69 @@
+[
+  {
+    "title": "Get started",
+    "text": "From the registration in PIA to the first SBOM that it accepts.",
+    "icon": "rocket",
+    "documents": [
+      { "title": "How it works", "document": "docs/how-it-works.md" },
+      { "title": "Your first publication", "document": "README.md" }
+    ]
+  },
+  {
+    "title": "Guides",
+    "text": "Complete examples for your CI platform, and the settings that fit your project.",
+    "icon": "book-open",
+    "documents": [
+      {
+        "title": "Publish from your CI platform",
+        "documents": [
+          { "title": "GitHub Actions", "document": "docs/github-actions.md" },
+          { "title": "GitLab CI", "document": "docs/gitlab-ci.md" },
+          { "title": "Jenkins", "document": "docs/jenkins.md" },
+          { "title": "Other platforms", "document": "docs/other-platforms.md" }
+        ]
+      },
+      {
+        "title": "Set up your project",
+        "documents": [
+          { "title": "Create the SBOM", "document": "docs/create-sbom.md" },
+          { "title": "Publish SBOMs", "document": "docs/publishing.md" },
+          { "title": "Several modules", "document": "docs/multi-module.md" },
+          { "title": "Parent POM", "document": "docs/parent-pom.md" }
+        ]
+      },
+      "docs/troubleshooting.md"
+    ]
+  },
+  {
+    "title": "Reference",
+    "text": "Every option, the versions of Java and Maven, and what has changed.",
+    "icon": "sliders-horizontal",
+    "documents": ["docs/options.md", "README.md#supported-versions", "CHANGELOG.md"]
+  },
+  {
+    "title": "Security",
+    "text": "Who can reach the identity token, and how to report a weakness in private.",
+    "icon": "shield-check",
+    "documents": [
+      { "title": "Protect the identity token", "document": "docs/security.md" },
+      { "title": "Report a vulnerability", "document": "SECURITY.md" }
+    ]
+  },
+  {
+    "title": "Contribute",
+    "text": "How the plugin is built, changed and released.",
+    "icon": "git-pull-request-arrow",
+    "documents": [
+      "CONTRIBUTING.md",
+      "docs/architecture.md",
+      { "title": "End-to-end test", "document": "docs/end-to-end-test.md" },
+      {
+        "title": "For maintainers",
+        "documents": [
+          { "title": "Maintaining", "document": "docs/maintaining.md" },
+          { "title": "Releasing", "document": "docs/release.md" }
+        ]
+      }
+    ]
+  }
+]

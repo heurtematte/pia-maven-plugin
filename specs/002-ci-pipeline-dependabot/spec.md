@@ -178,9 +178,12 @@ checks and wait for a maintainer.
 
 - **FR-014**: Dependabot MUST look for new versions every week and propose them in pull requests.
   This covers the GitHub Actions, the Maven dependencies and the build plugins, including those of
-  the sample projects used by the integration tests.
+  the sample projects used by the integration tests. It also covers the tool for the website
+  of specification 004.
 - **FR-015**: Minor and patch versions MUST be grouped in one pull request for Maven and one for
-  GitHub Actions. Each major version MUST have its own pull request.
+  GitHub Actions. Each major version MUST have its own pull request. Everything for the website
+  comes in one more pull request, also its major versions. Those of Mermaid are left out until the
+  theme supports them.
 - **FR-016**: Dependabot MUST propose a version only once it is 7 days old, so that a faulty or
   malicious release has time to be discovered. Security updates MUST NOT wait.
 - **FR-017**: Dependabot security updates MUST be enabled, so that the fix for a known vulnerability
@@ -227,8 +230,8 @@ checks and wait for a maintainer.
   most 14 days after their release, except those of the libraries of FR-019. For the Maven
   dependencies that the plugin declares itself, 100% of available security fixes are proposed at
   most 1 day after the alert.
-- **SC-007**: In a week without a major version or a security fix, maintainers receive at most 2
-  update pull requests.
+- **SC-007**: In a week without a major version or a security fix, maintainers receive at most 3
+  update pull requests. One of them is for the website.
 
 ## Assumptions
 
@@ -259,6 +262,8 @@ checks and wait for a maintainer.
 - FR-019 is an exception to Principle VIII of the constitution, which requires version updates for
   Maven dependencies. The plan has to record it with its justification, as the constitution
   requires.
+- FR-014, FR-015 and SC-007 were extended on 2027-01-02 for the website of specification 004. The
+  owner decided on 2027-01-01 that its updates may add a third pull request in a week.
 - The checks run on Linux only, like most CI jobs that will use the plugin.
 - By default, GitHub gives pull requests from forks no secret and only read access, and treats those
   of Dependabot in the same way.

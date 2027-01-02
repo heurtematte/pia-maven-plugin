@@ -1,0 +1,11 @@
+{
+  "name": "pia-maven-plugin-website",
+  "private": true,
+  "description": "The files from others that the website uses. Nothing is installed with npm.",
+  "dependencies": {
+    "mermaid": "12.4.1"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1"
+  }
+}

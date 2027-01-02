@@ -20,9 +20,12 @@ class DocumentationLinksTest {
     private static final Path README = Path.of("README.md");
     private static final Path DOCS = Path.of("docs");
 
-    /** A link to a file or a heading of this repository. {@code ../../security/} is a page of GitHub, not a file. */
-    private static final Pattern LINK =
-            Pattern.compile("]\\((?!https?:|\\.\\./\\.\\./security/)([^)#\\s]*)(#[^)\\s]*)?\\)");
+    /**
+     * A link to a file or a heading of this repository. {@code ../../security/} and the issues are pages of GitHub, not
+     * files. The issues are one level higher for a page in {@code docs/}.
+     */
+    private static final Pattern LINK = Pattern.compile(
+            "]\\((?!https?:|\\.\\./\\.\\./security/|(?:\\.\\./){2,3}issues\\))([^)#\\s]*)(#[^)\\s]*)?\\)");
 
     /** One link: the page that contains it, the file and the heading to which it leads. */
     private record Link(Path page, Path file, String heading) {}
@@ -41,6 +44,7 @@ class DocumentationLinksTest {
         Files.writeString(page, """
                 # A page
                 [right](#a-page), [right](page.md#a-page), [elsewhere](https://pia.example.org/x)
+                [the issues](../../issues), [no page of GitHub](../../issue)
                 [no file](other.md), [no heading](page.md#b-page), [only a comment](#a-comment)
                 ```sh
                 # A comment
@@ -48,7 +52,7 @@ class DocumentationLinksTest {
                 """);
 
         assertEquals(
-                List.of("other.md", "page.md#b-page", "page.md#a-comment"),
+                List.of("issue", "other.md", "page.md#b-page", "page.md#a-comment"),
                 broken(List.of(page)).stream()
                         .map(link -> link.substring(link.lastIndexOf('/') + 1))
                         .toList());
@@ -119,6 +123,7 @@ class DocumentationLinksTest {
             the messages                              | docs/troubleshooting.md  | find-the-reason
             the events that PIA refuses               | docs/troubleshooting.md  | ci-events-that-pia-refuses
             debug logs                                | docs/troubleshooting.md  | safe-debug-logs
+            where to ask a question                   | docs/troubleshooting.md  | ask-a-question
             """)
     void theTopicHasItsPlace(String topic, Path page, String heading) {
         assertTrue(headings(page).contains("#" + heading), topic);

@@ -18,7 +18,8 @@ maintainer starts it, and another one authorizes it.
       [release.yml](../.github/workflows/release.yml) too, see
       [maintaining.md](maintaining.md#take-over-a-new-version-of-a-supported-line-of-maven).
 - [ ] In [examples/](examples/), raise the container image, the versions of the Maven plugins and
-  the version of this plugin.
+  the version of this plugin. The page [create-sbom.md](create-sbom.md) names the version of the
+  CycloneDX Maven plugin too.
 - [ ] Choose the number, see below.
 - [ ] Give the entries under "Not released yet" in [CHANGELOG.md](../CHANGELOG.md) this number. For
   a new major version, write there what a project has to change.
@@ -105,6 +106,13 @@ them before the code that handles the token comes to `main`, and adds the date a
 | --- | --- |
 | `c30dd35de7d54b4b78abb1e23391bc0b84eac7de` | |
 
+### The website after a release
+
+The website shows the new version by itself, as soon as the release workflow has ended with a
+success. A rehearsal and a test version do not change it. If the run of the website stops because
+Maven Central does not show version and number yet, see
+[maintaining.md](maintaining.md#if-a-publication-fails).
+
 ## If a run stops
 
 Each step ends in one of three ways:
@@ -165,6 +173,9 @@ The message names the released commit and the one to which the tag points now. A
 switches the rule against changes of tags off, lets the tag point to the released commit, and
 switches the rule on again. Then find out who has moved the tag, and how. The version needs no new
 number.
+
+The website also stops if the tag of the version that it shows has moved. When the tag is back,
+choose "Re-run all jobs" in its last run.
 
 ### A version that no maintainer has released
 
@@ -365,8 +376,8 @@ are identical, with these exceptions:
 ## Move the repository
 
 1. Push all tags to the new repository, and never use an old number again.
-2. Make all settings again: those of [maintaining.md](maintaining.md#settings-of-the-repository) and
-   those [above](#settings-for-releases), still without the secrets.
+2. Make all settings again: those of [maintaining.md](maintaining.md#settings-of-the-repository),
+   also for the website, and those [above](#settings-for-releases), still without the secrets.
 3. Open a pull request that
 
    - enters the new address wherever the old one stands, above all in [pom.xml](../pom.xml) and in
@@ -376,10 +387,19 @@ are identical, with these exceptions:
    - sets `HISTORY_BEGINS`, see [The first release](#the-first-release).
 4. Make the [checks](#checks-by-hand) that need no secret. Enter the secrets only when all of them
    have the expected result.
-5. Before the first release from the new repository, **delete the environment `release` of the old
+5. Look at the new site. The organization gives it the address
+   https://csi.eclipse.dev/pia-maven-plugin. Turn GitHub Pages off in the old repository.
+6. Before the first release from the new repository, **delete the environment `release` of the old
    repository**, which also deletes its secrets. Then archive the old one.
+7. In a new window, open the old address of the site. The move is finished only when a maintainer
+   has seen that the site is gone, and has written this into the table.
 
-If GitHub itself transfers the repository, there is no old one, and step 5 is not needed.
+| Old address of the site | Seen that it is gone, date and name |
+| --- | --- |
+| | |
+
+If GitHub itself transfers the repository, there is no old one. The last sentence of step 5 and
+step 6 are then not needed.
 
 ## Checks by hand
 
@@ -423,6 +443,23 @@ These checks show whether a foreign run can reach the secrets.
 | Publish a test version on GitHub Packages only, and use it in a sample project with the [files for GitHub Packages](security.md#a-version-of-the-plugin-from-github-packages) | The job works. With one wrong digit in the list of checksums, it stops | Story 8, SEC-007 | |
 | Start a `rehearsal` | Maven Central validates the version, also its signature by a subkey. Nothing is published, and the upload is gone | Story 8, SC-010 | |
 | After this run, upload the same version without a signature on the web page of Maven Central, and remove it | Maven Central refuses it | Story 8, SC-010 | |
+
+### The website
+
+The first six checks follow the first publication. The attacks need a fork with a site of its own.
+
+| Check | Expected | Case | Result, date and name |
+| --- | --- | --- | --- |
+| Merge a change of one sentence | It is on the site at most 10 minutes later | 004, SC-004 | |
+| Merge two changes shortly after each other | The site shows the second one | 004, FC-16 | |
+| Repeat the first of these runs completely, and then only its last job | Nothing is published, and the run says why | 004, FC-15, FC-17 | |
+| Start a changed `website.yml` from another branch | The environment refuses it | 004, FR-040 | |
+| Let the environment accept a second branch, and start a normal run | The run fails before the build. Remove the second branch again | 004, FC-38 | |
+| In a fork, run a workflow with the name "Release" on a branch `main`, through a pull request | No publication starts | 004, FC-39 | |
+| In the fork, let a changed tool ask for an identity token, a secret, a change of the repository, the network and the memory of the runner | Each attempt fails | 004, SC-007, FC-32 | |
+| Start a `rehearsal` of a release | The website starts a run and shows the same release as before | 004, FC-04 | |
+| Publish the first version | The site shows it first, without a further step | 004, FC-01 | |
+| After a move, open the old address | The site is gone. Write it into the [table of the move](#move-the-repository) | 004, FC-27 | |
 
 ### The examples
 

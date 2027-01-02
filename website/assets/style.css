@@ -1,0 +1,269 @@
+/* The colors and fonts of Eclipse CSI. README.md names the origin of the fonts. */
+
+@font-face {
+  font-family: Montserrat;
+  font-weight: 400;
+  src: url(montserrat-latin-400-normal.woff2);
+}
+@font-face {
+  font-family: Montserrat;
+  font-weight: 700;
+  src: url(montserrat-latin-700-normal.woff2);
+}
+@font-face {
+  font-family: Montserrat;
+  font-weight: 800;
+  src: url(montserrat-latin-800-normal.woff2);
+}
+
+:root {
+  --pia-blue: #00588f;
+  /* The brand color is too dark on a dark background. */
+  --pia-light-blue: #6db8e8;
+  --md-text-font: Montserrat;
+  --md-primary-fg-color: var(--pia-blue);
+  --md-primary-bg-color: #fff;
+}
+
+/* The theme sets the second color with its name, so a rule without the name has no effect. */
+[data-md-color-accent="indigo"] {
+  --md-typeset-a-color: var(--pia-blue);
+  --md-accent-fg-color: var(--pia-blue);
+  --md-accent-fg-color--transparent: #00588f1a;
+}
+
+[data-md-color-scheme="slate"][data-md-color-accent="indigo"] {
+  --md-typeset-a-color: var(--pia-light-blue);
+  --md-accent-fg-color: var(--pia-light-blue);
+  --md-accent-fg-color--transparent: #6db8e81a;
+}
+
+.md-typeset h1,
+.md-typeset h2 { font-weight: 800; }
+
+/* The theme shows every picture of a logo, in the header and in the menu of a narrow screen. */
+[data-md-color-scheme="default"] .pia-logo--dark,
+[data-md-color-scheme="slate"] .pia-logo--light { display: none !important; }
+
+/* The header: the emblem, a bit larger than an icon, and the name in the color of the brand. */
+.md-header__button.md-logo img { height: 1.8rem; }
+.md-logo .pia-logo--dark { border-radius: .3rem; }
+.md-header__topic:first-child { color: var(--md-typeset-a-color); font-weight: 800; }
+.md-tabs__item--active .md-tabs__link { color: var(--md-typeset-a-color); font-weight: 700; }
+
+/* On a narrow screen, the theme hides the logo and cuts the name. Both fit with two lines. */
+@media screen and (max-width: 76.234375em) {
+  .md-header__button.md-logo { display: block; margin-right: 0; }
+  .md-header__button.md-logo img { height: 1.4rem; }
+}
+@media screen and (max-width: 29.99em) {
+  .md-header__topic:first-child .md-ellipsis {
+    display: block;
+    font-size: .68rem;
+    line-height: 1.25;
+    max-width: 6.4rem;
+    white-space: normal;
+  }
+  .md-header__topic:first-child { display: flex; align-items: center; height: 100%; }
+  .md-header__title { margin-left: .2rem; }
+}
+
+/*
+ * The banner of the home page, after the website of Eclipse CSI: the main color from a dark to a
+ * light shade, with the lines of the emblem. The text stays on the dark side.
+ */
+:root {
+  --pia-hero-from: #003e66;
+  --pia-hero-to: #0a6fae;
+}
+[data-md-color-scheme="slate"] {
+  --pia-hero-from: #04192a;
+  --pia-hero-to: #003e66;
+}
+.pia-hero {
+  background:
+    url(hero-traces.svg) center / cover no-repeat,
+    linear-gradient(115deg, var(--pia-hero-from) 20%, var(--pia-hero-to));
+  color: #fff;
+}
+.pia-hero__inner { padding: 3rem .8rem 3.4rem; }
+/* The picture has an empty border of 4%. Without it, the logo stands in line with the text. */
+.pia-hero__logo {
+  display: block;
+  height: auto;
+  margin-left: -.7rem;
+  max-width: 100%;
+  width: 17rem;
+}
+.pia-hero h1 { font-size: 1.5rem; font-weight: 800; line-height: 1.2; margin: 1rem 0 .6rem; }
+.pia-hero p { font-size: 1.1rem; line-height: 1.5; margin: 0; max-width: 30rem; }
+.pia-hero .pia-hero__links {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: .7rem;
+  gap: .6rem;
+  margin-top: 1.4rem;
+}
+.pia-hero__link {
+  border: .1rem solid #fff;
+  border-radius: 5rem;
+  font-weight: 700;
+  padding: .5rem 1.3rem;
+  transition: background-color .2s, color .2s;
+}
+.pia-hero__link--first,
+.pia-hero__link:hover { background: #fff; color: #003e66; }
+.pia-hero__link--first:hover { background: #dcecf7; }
+.pia-hero__link:focus-visible { outline: .1rem solid #fff; outline-offset: .15rem; }
+
+/* White on a gradient of the main color, for an area and for a kind of reader. */
+.pia-icon {
+  align-items: center;
+  background: linear-gradient(135deg, #0a6fae, #003e66);
+  border-radius: .55rem;
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  height: 2.1rem;
+  justify-content: center;
+  width: 2.1rem;
+}
+.pia-icon svg { height: 1.1rem; width: 1.1rem; }
+
+/* Where typical readers begin: a card over the banner, whose lines show through it. */
+.pia-start {
+  --pia-card: var(--md-default-bg-color);
+  backdrop-filter: blur(.8rem) saturate(1.4);
+  background: color-mix(in srgb, var(--pia-card) 84%, transparent);
+  border-radius: .9rem;
+  box-shadow: 0 1.2rem 2.4rem -.8rem #00284659;
+  color: var(--md-typeset-color);
+  padding: .5rem;
+}
+.pia-start h2 {
+  color: var(--md-typeset-a-color);
+  font-size: .65rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  margin: 0;
+  padding: .5rem .7rem;
+  text-transform: uppercase;
+}
+.pia-start ul { list-style: none; margin: 0; padding: 0; }
+.pia-start a {
+  align-items: center;
+  border-radius: .6rem;
+  display: flex;
+  gap: .8rem;
+  padding: .6rem .7rem;
+  transition: background-color .2s;
+}
+.pia-start a:hover { background: var(--pia-card); }
+.pia-start a:hover .pia-start__title { color: var(--md-typeset-a-color); }
+.pia-start__text { display: flex; flex-direction: column; }
+.pia-start__reader { font-size: .6rem; }
+.pia-start__title { font-size: .75rem; font-weight: 700; }
+
+/* The areas below the banner, as cards on a light shade of the main color. */
+:root {
+  --pia-page: #eef4f8;
+  --pia-card-border: #00588f26;
+}
+[data-md-color-scheme="slate"] {
+  --pia-page: #0a1620;
+  --pia-card-border: #6db8e833;
+}
+.md-container:has(.pia-hero) .md-main { background: var(--pia-page); }
+.md-typeset .pia-lead { font-size: .9rem; margin: -.4rem 0 1.4rem; }
+.pia-areas { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.pia-area {
+  background: var(--md-default-bg-color);
+  border: .05rem solid var(--pia-card-border);
+  border-radius: .7rem;
+  box-shadow: 0 .2rem .8rem #00588f14;
+  padding: 1rem;
+  scroll-margin-top: 3rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+.pia-area:hover { border-color: var(--md-typeset-a-color); box-shadow: 0 .4rem 1.4rem #00588f2e; }
+.md-typeset .pia-area h3 {
+  align-items: center;
+  color: var(--md-typeset-a-color);
+  display: flex;
+  font-weight: 800;
+  gap: .7rem;
+  margin: 0;
+}
+.md-typeset .pia-area__text { margin: .6rem 0 .8rem; }
+.md-typeset .pia-area ul { list-style: none; margin: 0; }
+.md-typeset .pia-area ul li { margin: 0; }
+.md-typeset .pia-area a {
+  border-radius: .4rem;
+  display: block;
+  font-weight: 700;
+  margin: 0 -.5rem;
+  padding: .25rem .5rem;
+  text-decoration: none;
+  transition: background-color .2s;
+}
+.md-typeset .pia-area a::after { content: "\203a" / ""; float: right; }
+.md-typeset .pia-area a:hover { background: var(--pia-page); }
+.pia-area__group {
+  display: block;
+  font-size: .65rem;
+  letter-spacing: .02em;
+  margin: .4rem 0 .2rem;
+}
+
+/* The version, the source and where to ask, at the end of every page. */
+.pia-about {
+  background: var(--md-default-bg-color);
+  border-top: .05rem solid var(--pia-card-border);
+}
+.pia-about .md-grid { padding: 1rem .8rem; }
+.md-typeset .pia-about p,
+.pia-about p { margin: 0 0 .4rem; }
+.md-typeset .pia-notice { margin: 0; }
+
+/* The version and the repository, in the header and in the menu of a narrow screen. */
+.pia-repository { align-items: center; display: flex; font-size: .65rem; gap: .4rem; }
+.pia-repository .md-icon svg { display: block; height: 1rem; width: 1rem; }
+
+/* The footer: the logo of the Foundation, the legal texts, and the icons on the right. */
+/* The theme has a gray for this text that is hard to read on the gray of the footer. */
+.pia-legal { color: var(--md-footer-fg-color); max-width: 46rem; }
+.pia-legal__logo { display: inline-block; margin: .4rem 0 .6rem; }
+.pia-legal__logo img { display: block; height: auto; width: 7.5rem; }
+.md-typeset .pia-legal p { margin: 0 0 .3rem; }
+.md-typeset .pia-legal ul { display: flex; flex-wrap: wrap; list-style: none; margin: 0; }
+.md-typeset .pia-legal ul li { margin: 0; }
+.md-typeset .pia-legal ul li:not(:last-child)::after { content: "·"; margin: 0 .3rem; }
+
+@media screen and (min-width: 45em) {
+  .pia-areas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* The largest area takes two columns, with its groups side by side. */
+  #guides { grid-column: span 2; }
+  #guides > ul { column-gap: 2rem; display: grid; grid-template-columns: 1fr 1fr; }
+  /* What belongs to no group stands below both of them. */
+  .md-typeset #guides > ul > li:not(:has(ul)) {
+    border-top: .05rem solid var(--pia-card-border);
+    grid-column: 1 / -1;
+    margin-top: .5rem;
+    padding-top: .5rem;
+  }
+}
+@media screen and (min-width: 60em) {
+  .pia-hero__inner {
+    align-items: center;
+    display: grid;
+    gap: 3rem;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+@media screen and (max-width: 59.99em) {
+  .pia-start { margin-top: 2rem; max-width: 28rem; }
+}
+
+/* The page with the licenses of others. */
+.md-typeset .pia-license { border-top: .05rem solid var(--pia-card-border); padding: .4rem 0; }
+.md-typeset .pia-license__text { font-size: .65rem; overflow-wrap: anywhere; white-space: pre-wrap; }

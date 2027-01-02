@@ -41,7 +41,8 @@ it like any other plugin. Add it to the POM of your project:
 ```
 
 The plugin does not create SBOMs. The CycloneDX Maven plugin does this in your build and writes
-`target/bom.json`. See what would be published, without a token and without a connection:
+`target/bom.json`, see [docs/create-sbom.md](docs/create-sbom.md). See what would be published,
+without a token and without a connection:
 
 ```console
 mvn verify pia:publish-sbom -Dpia.dryRun=true
@@ -54,6 +55,9 @@ The only goal is `publish-sbom`. In a CI job that can get an identity token, cal
 
 ## Documentation
 
+- [docs/how-it-works.md](docs/how-it-works.md): what PIA, an SBOM and an identity token are, and
+  what happens in a publication
+- [docs/create-sbom.md](docs/create-sbom.md): how a build creates its SBOMs
 - [docs/publishing.md](docs/publishing.md): how a project publishes its SBOMs
 - [docs/multi-module.md](docs/multi-module.md): which SBOMs a project with several modules publishes
 - [docs/parent-pom.md](docs/parent-pom.md): how a parent POM offers the publication to its projects
@@ -74,6 +78,12 @@ The only goal is `publish-sbom`. In a CI job that can get an identity token, cal
 
 Every change is checked with these pairs: `Java 17, Maven 3.9.0`, `Java 21, Maven 3.9.16` and
 `Java 25, Maven 3.10.3`.
+
+## Questions
+
+Ask questions and report mistakes in the [issues](../../issues) of this repository. Everybody can
+read them, so never write a token there. Report a weakness in private, see
+[SECURITY.md](SECURITY.md).
 
 ## More about the project
 

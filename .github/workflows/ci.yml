@@ -163,7 +163,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           mvn --batch-mode --show-version test \
-            -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest,PartsOfTheChecksTest
+            -Dtest=WorkflowRulesTest,ReleaseWorkflowRulesTest,WebsiteWorkflowRulesTest,PartsOfTheChecksTest
 
       - name: Check that the POM decides nothing about a release
         if: ${{ !cancelled() }}
@@ -207,13 +207,55 @@ jobs:
           CASES: ${{ matrix.cases }}
         run: bash .github/release/tests/run.sh $CASES
 
+  # The website as it would be published, with the latest release and with this commit in its place.
+  # The tool for it runs in a container without a network. This job publishes nothing.
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the source
+    steps:
+      # With all tags, because the documents of the latest release come from its tag.
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Test the programs for the website
+        run: python3 -m unittest discover --start-directory website/tests
+
+      - name: Build and check the website with the latest release
+        if: ${{ !cancelled() }}
+        run: |
+          python3 website/website.py build
+          python3 website/website.py check target/website/files
+
+      # Finds a mistake in the documents of the next release before its tag exists.
+      - name: Build and check the website as if this commit were the release
+        if: ${{ !cancelled() }}
+        run: |
+          python3 website/website.py build --rehearse-release
+          python3 website/website.py check target/website/files
+
+      # After an update of the tool. A person compares it with website/known-files.json.
+      - name: Offer the list that would allow the unknown files
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: known-files
+          path: target/website/known-files.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The only check that the rule for the main branch requires. Its name stays the same when a
   # version of Java or Maven changes. GitHub counts a skipped check as passed, so this one always
   # runs and compares all results.
   required:
     name: All checks passed
     if: ${{ always() }}
-    needs: [verify, workflows, release]
+    needs: [verify, workflows, release, website]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -221,7 +263,7 @@ jobs:
       - name: Compare the results of the other jobs
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: test "$RESULTS" = "success success success"
+        run: test "$RESULTS" = "success success success success"
 
   # For trials, unsigned. Releases come only from release.yml. This job runs no code of the project:
   # it has no checkout, and Maven only stores the files that the checks have built and tested. If it

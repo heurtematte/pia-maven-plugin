@@ -1,0 +1,251 @@
+# Publishes the website with the documentation. docs/maintaining.md says what to do after a failure.
+#
+# The tool for the site runs only in the job `build`, in a container without a network. `check`
+# reads the files on a machine that has never seen the tool. Only `publish` can change the site. It
+# runs no code of the repository, and a test compares it with a fixed text.
+#
+# Each run finds the latest release by itself, so a run can be repeated at any time.
+name: Website
+
+on:
+  # Every change, because the site names the commit that it shows.
+  push:
+    branches: [main]
+  # After a release. The condition of the job `state` says which run counts. Nothing else of the
+  # event is read.
+  workflow_run: # zizmor: ignore[dangerous-triggers] takes no file, name or value from the other run
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+
+# No rights by default. Each job names those that it needs.
+permissions: {}
+
+# No job restores or saves a cache, so nothing from another run can reach the site.
+cache-mode: none
+
+# One publication at a time. By default, GitHub would cancel a waiting run for a newer one, and a
+# repeated old run could then remove the newest one.
+concurrency:
+  group: website
+  cancel-in-progress: false
+  queue: max
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  state:
+    name: Find the commit and the latest release
+    # GitHub finds the other workflow by its name, and a fork can use the same one.
+    if: ${{ github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.path == '.github/workflows/release.yml') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read # the source, the newest commit and the GitHub Releases
+      pages: read # the address of the site
+      actions: read # the settings of the environment
+    outputs:
+      state: ${{ steps.find.outputs.state }}
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Without a file, a newer run publishes the site. All other jobs are then skipped.
+      - name: Check the environment, and find the state of the site
+        id: find
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Only after a release, a version can still be on its way to Maven Central.
+          WAIT: ${{ github.event_name == 'workflow_run' && '20' || '0' }}
+        run: |
+          python3 website/website.py state --wait "$WAIT"
+          if [ -f target/website/state.json ]; then
+            state=$(jq --compact-output . target/website/state.json)
+            echo "state=$state" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build the site
+    needs: state
+    if: ${{ needs.state.outputs.state != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the source
+    outputs:
+      files: ${{ steps.keep.outputs.artifact-id }}
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build the documents of the release and of the main branch
+        env:
+          STATE: ${{ needs.state.outputs.state }}
+        run: |
+          printf '%s\n' "$STATE" > "$RUNNER_TEMP/state.json"
+          python3 website/website.py build --state "$RUNNER_TEMP/state.json"
+
+      - name: Hand over the files
+        id: keep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-site-${{ github.run_attempt }}
+          path: target/website/files
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    name: Check the files
+    needs: [state, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the source
+    outputs:
+      name: github-pages-${{ github.run_attempt }}
+      checksum: ${{ steps.keep.outputs.artifact-digest }}
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Take the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.files }}
+          path: ${{ runner.temp }}/files
+
+      - name: Compare the files with the repository
+        env:
+          STATE: ${{ needs.state.outputs.state }}
+        run: |
+          printf '%s\n' "$STATE" > "$RUNNER_TEMP/state.json"
+          python3 website/website.py check "$RUNNER_TEMP/files" --state "$RUNNER_TEMP/state.json"
+
+      # GitHub Pages wants one archive, and files that everybody can read.
+      - name: Pack the checked files
+        run: |
+          tar --create --file "$RUNNER_TEMP/artifact.tar" --directory "$RUNNER_TEMP/files" \
+            --mode=u=rwX,go=rX .
+
+      - name: Hand over the archive
+        id: keep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the checked files
+    needs: [state, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: github-pages
+    permissions:
+      contents: read # the newest commit and the tag
+      actions: read # the checksum of the archive
+      pages: write # publish
+      id-token: write # GitHub Pages demands it
+    steps:
+      # `state` has looked some minutes ago, or days ago if this job is repeated.
+      - name: Stop if something has changed since the check
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ fromJSON(needs.state.outputs.state).commit }}
+          RELEASE: ${{ fromJSON(needs.state.outputs.state).release }}
+          RELEASE_COMMIT: ${{ fromJSON(needs.state.outputs.state).releaseCommit }}
+          VERSIONS: ${{ fromJSON(needs.state.outputs.state).versions }}
+          NAME: ${{ needs.check.outputs.name }}
+          CHECKSUM: ${{ needs.check.outputs.checksum }}
+        run: |
+          stop() {
+            echo "::error title=Nothing was published::$1"
+            exit 1
+          }
+          outdated() {
+            echo "::notice title=Nothing was published::$1"
+            exit 0
+          }
+          [[ "$COMMIT $VERSIONS $CHECKSUM" =~ ^[0-9a-f]{40}\ [0-9a-f]{64}\ [0-9a-f]{64}$ ]] ||
+            stop "The state or the checksum of the files is missing."
+
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          [[ "$newest" =~ ^[0-9a-f]{40}$ ]] || stop "GitHub does not name the newest commit of main."
+          [ "$newest" = "$COMMIT" ] ||
+            outdated "The branch main has the newer commit $newest. Its own run publishes the site."
+
+          curl --silent --show-error --proto '=https' --max-time 60 --retry 3 \
+            --output "$RUNNER_TEMP/list.xml" --write-out '%{http_code}' \
+            https://repo1.maven.org/maven2/org/eclipse/csi/pia-maven-plugin/maven-metadata.xml \
+            > "$RUNNER_TEMP/status"
+          status=$(cat "$RUNNER_TEMP/status")
+          case $status in
+            200)
+              grep --quiet '</metadata>' "$RUNNER_TEMP/list.xml" ||
+                stop "Maven Central gave only a part of the list of versions."
+              grep --only-matching '<version>[^<]*' "$RUNNER_TEMP/list.xml" > "$RUNNER_TEMP/all" ||
+                stop "Maven Central gave a list without versions."
+              ;;
+            404) : > "$RUNNER_TEMP/all" ;;
+            *) stop "Maven Central answered $status." ;;
+          esac
+          number='(0|[1-9][0-9]*)'
+          sed --quiet --regexp-extended "s/^<version>//; /^$number\.$number\.$number$/p" \
+            "$RUNNER_TEMP/all" | LC_ALL=C sort --unique > "$RUNNER_TEMP/versions"
+          checksum=$(sha256sum < "$RUNNER_TEMP/versions")
+          [ "${checksum%% *}" = "$VERSIONS" ] ||
+            outdated "Maven Central has other versions than at the start. The run after the release publishes the site."
+
+          if [ -n "$RELEASE" ]; then
+            tagged=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/v$RELEASE" --jq .sha)
+            [[ -n "$tagged" && "$tagged" = "$RELEASE_COMMIT" ]] ||
+              stop "The tag v$RELEASE no longer leads to $RELEASE_COMMIT. docs/release.md says how to put it back."
+          fi
+
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" \
+            --jq '[.total_count, .artifacts[].id, .artifacts[].digest] | join(" ")' \
+            > "$RUNNER_TEMP/stored"
+          stored=$(cat "$RUNNER_TEMP/stored")
+          [[ "$stored" =~ ^1\ [0-9]+\ sha256:$CHECKSUM$ ]] ||
+            stop "GitHub does not have exactly the archive that the job check has stored."
+          echo "stored=$stored" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        if: ${{ steps.compare.outputs.stored != '' }}
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.check.outputs.name }}
+
+      # The action chooses the archive by its name. Nobody can prevent a replacement after the first
+      # step, so this one reports it, also after a failure of the action.
+      - name: Stop if the archive was replaced
+        if: ${{ !cancelled() && steps.compare.outputs.stored != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.check.outputs.name }}
+          STORED: ${{ steps.compare.outputs.stored }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" \
+            --jq '[.total_count, .artifacts[].id, .artifacts[].digest] | join(" ")' \
+            > "$RUNNER_TEMP/again"; then
+            echo "::error title=Result unknown::GitHub does not say whether the archive is still the checked one. docs/maintaining.md says what to do."
+            exit 1
+          fi
+          again=$(cat "$RUNNER_TEMP/again")
+          if [ "$again" != "$STORED" ]; then
+            echo "::error title=Turn GitHub Pages off now::The archive was replaced after the check. docs/maintaining.md says what to do."
+            exit 1
+          fi
