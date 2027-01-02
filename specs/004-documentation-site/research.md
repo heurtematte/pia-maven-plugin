@@ -273,6 +273,10 @@ This file records the decisions behind the plan, their reasons and what was reje
 - **Rationale**: A browser and the parser of Python read some pages differently, so a list of
   forbidden elements is never complete (SEC-003). A style sheet can show another command than the
   one in the page (SEC-002). Both were shown in a trial.
+- **Also refused**: what a browser could read in another place or way than the parser, although each
+  name is known. That is a second `<title>` or one outside of the head, an end tag that does not
+  fit, and a vertical tab before the policy. The same goes for code outside of the text, hidden
+  parts of the text, and text next to the code of a block (SEC-014 to SEC-017 of 2027-01-02).
 - **Consequence**: A new version of the tool often changes these lists. The job in `ci.yml` offers
   the new list as an artifact, so nobody has to run an unreviewed version for it.
 - **Alternatives considered**: A parser that works like a browser. It would be a dependency of the

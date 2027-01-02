@@ -54,6 +54,24 @@ class Exceptions(Site):
             with self.subTest(other):
                 self.assert_fails(GOOD | other)
 
+    def test_fc_22_one_for_a_link_never_allows_another_site(self):
+        exception = GOOD | {"check": "links"}
+        good = (self.site / "options/index.html").read_text(encoding="utf-8")
+        for place in ("</article>", "</footer>"):
+            for address in ("https://example.com/KEYS", "//example.com/", "/\\example.com/",
+                            "/other-project/", "../../options/", " https://example.com/",
+                            "mailto:a@example.com"):
+                with self.subTest((place, address)):
+                    link = f'<a href="{address}">x</a>{place}'
+                    (self.site / "options/index.html").write_text(
+                        good.replace(place, '<a href="../missing/">x</a>' + link, 1),
+                        encoding="utf-8")
+                    with self.assertRaises(Problems) as caught:
+                        self.check(exception)
+                    self.assertIn(address.strip(), "\n".join(caught.exception.lines))
+                    # The broken link is allowed, and nothing else.
+                    self.assertNotIn("missing", "\n".join(caught.exception.lines))
+
     def test_fc_22_it_never_counts_for_the_main_branch(self):
         self.break_page("main/options/index.html")
         self.assert_fails(GOOD | {"page": "main/options/"}, page="main branch, main/options/: ")

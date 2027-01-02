@@ -184,13 +184,17 @@ Dependabot proposes the tool, Mermaid and the container image in one pull reques
    the package. Only then put it into the repository.
 3. If a page of the latest release fails, its documents cannot change any more. An entry in
    [exceptions.json](../website/exceptions.json) allows one page of one release, with a reason. It
-   never allows an unknown file, another example or another address. Remove it when `check` says
-   that nobody needs it any more.
+   never allows an unknown file, another example or another address, also not for a link. Remove it
+   when `check` says that nobody needs it any more.
 4. Run `python3 website/website.py licenses`, and read the license of each new part.
 5. Repeat the [check of the accessibility](#check-the-accessibility).
 
 A new major version of Mermaid is not proposed, because the theme has to support it first. Its
 security updates still come.
+
+Dependabot waits until a version is 7 days old. Keep this rule when you make a list of packages by
+hand, unless it is a security update. The first lines of `requirements.txt` and `accessibility.txt`
+name the command. Add `--exclude-newer "7 days"` to it.
 
 ### Warn the readers
 

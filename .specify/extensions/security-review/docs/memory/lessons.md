@@ -219,3 +219,18 @@ start of a page, with its policy, as bytes before a parser reads it. The policy 
 the site.
 
 **Evidence**: tested with Chromium 161 and Python 3.12 (SEC-003 of 2027-01-01).
+
+## Known elements can still hide something from the parser
+
+A list of allowed elements is not enough. The parser of Python takes the content of every `<title>`
+as text, but inside of `<svg>` a browser reads elements there. In Python, `\s` also finds a vertical
+tab. For HTML it is no space, so a browser ends the head there and ignores a policy that follows. A
+browser also ignores an end tag without a beginning, and takes `\` in an address for `/`.
+
+**Rule**: a check of a page refuses what a browser could read in another place or way: a `<title>`
+outside of the head, an end tag that does not fit, and every space that HTML does not know. It
+compares all code that a reader sees, and not only the code in the expected place. A test tries the
+whole kind of an attack, and a browser shows its effect.
+
+**Evidence**: tested with Chromium 159 and Python 3.12 and 3.13 (SEC-014 to SEC-016 of 2027-01-02).
+Chromium and the check agree where 29 unusual addresses lead, or the check is stricter.

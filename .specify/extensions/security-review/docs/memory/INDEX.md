@@ -19,6 +19,7 @@ review reads this file first. Every review adds a row to the first table.
 | .specify/extensions/security-review/docs/security-reviews/2026-12-31-publish-sbom-audit.md | audit | 2026-12-31 | NONE | C:0 H:0 M:0 L:0 | - |
 | .specify/extensions/security-review/docs/security-reviews/2027-01-01-ci-faster-checks.md | branch | 2027-01-01 | LOW | C:0 H:0 M:0 L:1 | A03 |
 | .specify/extensions/security-review/docs/security-reviews/2027-01-01-documentation-site-plan.md | plan | 2027-01-01 | MEDIUM | C:0 H:0 M:4 L:3 | A06,A08,A09 |
+| .specify/extensions/security-review/docs/security-reviews/2027-01-02-documentation-site-branch.md | branch | 2027-01-02 | MEDIUM | C:0 H:0 M:2 L:2 | A03,A06,A08 |
 
 ## Lessons
 
@@ -42,6 +43,7 @@ review reads this file first. Every review adds a row to the first table.
 | [A job of its own does not isolate a tool](lessons.md#a-job-of-its-own-does-not-isolate-a-tool) | A workflow or a command that runs a tool from outside, and what happens with its output |
 | [A style sheet can show another command](lessons.md#a-style-sheet-can-show-another-command) | The website, a check that compares the text of a page |
 | [A browser and a parser read a page differently](lessons.md#a-browser-and-a-parser-read-a-page-differently) | The website, a check of HTML, the Content Security Policy |
+| [Known elements can still hide something from the parser](lessons.md#known-elements-can-still-hide-something-from-the-parser) | `website/check.py`, a list of allowed elements, a pattern with `\s` |
 
 ## Accepted Risks
 

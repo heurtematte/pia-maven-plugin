@@ -80,7 +80,8 @@ A notice describes only what is public already ([SECURITY.md](../../SECURITY.md)
 
 A list, normally empty (FR-026). `release`, `page`, `check` and `reason` are all required. An
 exception counts only for this release and this page, never for the main branch, and never for the
-checks of known files, elements, examples or other addresses. One that is not needed any more is a
+checks of known files, elements, examples or other addresses. A link that leads to another site, and
+not the one of the source, belongs to the last of them. One that is not needed any more is a
 warning.
 
 ## Known file (`known-files.json`)

@@ -667,7 +667,7 @@ def policy(address, inline):
 
 
 # The checks for which a page of a release can have an exception. Nothing that could be an attack is
-# among them.
+# among them: a link to another site belongs to "addresses", and not to "links".
 EXCEPTIONS = ("links", "menu", "parts", "licenses")
 
 

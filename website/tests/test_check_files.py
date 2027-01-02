@@ -50,6 +50,8 @@ class Files(Site):
                          (policy, policy + " https:"),
                          (charset, charset + "<script>alert(1)</script>"),
                          ("<!doctype html>", "<!-- x --><!doctype html>"),
+                         # No space for HTML. A browser would end the head before the policy.
+                         ("<head>", "<head>\x0b"), ("<!doctype html>", "\x0b<!doctype html>"),
                          ('http-equiv="Content-Security-Policy"', 'name="x"'),
                          (self.state.address, "https://example.org/")):
             with self.subTest(new[-40:]):
@@ -145,6 +147,40 @@ class Files(Site):
             with self.subTest(html):
                 self.add(html)
                 self.assert_refused(word)
+
+    def test_fc_35_a_title_is_plain_text_only_in_the_head(self):
+        # Inside of a picture, a browser reads elements where the parser of Python reads a text.
+        for content in ("<style>pre code{font-size:0}</style>",
+                        '<meta http-equiv="refresh" content="0;url=https://example.com/">',
+                        "<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "x"):
+            for html in (f"<svg><title>{content}</title></svg>", f"<title>{content}</title>"):
+                with self.subTest(html):
+                    self.add(html)
+                    self.assert_refused("<title>")
+        for html in ("<title>x</title></head>", "<svg><title>x</title></svg></head>"):
+            with self.subTest(html):
+                self.change("</head>", html)
+                self.assert_refused("<title>")
+        text = (self.built / OPTIONS).read_text(encoding="utf-8")
+        title = text[text.index("<title>"):text.index("</title>") + len("</title>")]
+        self.change(title, "")
+        self.assert_refused("<title>")
+
+    def test_fc_35_a_script_inside_of_a_picture(self):
+        self.add('<svg><script src="../assets/script.js"></script></svg>')
+        self.assert_refused("<script>", "picture")
+
+    def test_fc_35_an_element_that_ends_in_another_place_for_a_browser(self):
+        for html, word in (("</b>", "</b>"), ("<p><em>x</p></em>", "</p>"), ("</br>", "</br>"),
+                           ("<div/>", "<div/>"), ("<div>", "</article>")):
+            with self.subTest(html):
+                self.add(html)
+                self.assert_refused(word)
+        self.change("</body>", "")
+        self.assert_refused("</html>")
+        text = (self.built / OPTIONS).read_text(encoding="utf-8")
+        self.change(text[text.index("</html>"):], "")
+        self.assert_refused("never ends")
 
     def test_fc_35_an_address_that_is_a_script(self):
         for address in ("javascript:alert(1)", "JavaScript:alert(1)", "java\tscript:alert(1)",

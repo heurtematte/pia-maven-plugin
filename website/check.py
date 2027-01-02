@@ -50,8 +50,11 @@ PLACES = {
 # What comes from others has one of these endings. Pictures in website/assets/ are our own.
 CODE_OR_FONT = (".js", ".mjs", ".css", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".wasm")
 OWN_CODE = ("assets/style.css", "assets/script.js")
-# Spaces do not count, because a browser ignores them here.
-START = r"""\s*<!doctype html>\s*<html lang="en" class="no-js">\s*<head>\s*<meta charset="utf-8">\s*"""
+# Spaces do not count, because a browser ignores them here. `\s` would allow a vertical tab, which
+# is no space in HTML: a browser ends the head there, and ignores a policy that follows.
+SPACE = r"[ \t\r\n]*"
+START = SPACE + SPACE.join(("<!doctype html>", '<html lang="en" class="no-js">', "<head>",
+                            '<meta charset="utf-8">', ""))
 # An address with one of these beginnings is a script or a whole page.
 DANGEROUS = ("javascript:", "data:", "vbscript:", "blob:", "file:")
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
@@ -95,21 +98,32 @@ class Page(html.parser.HTMLParser):
     pictures: list = field(default_factory=list)
     # The text of each place.
     texts: dict = field(default_factory=dict)
-    # ("block" or "inline", text), in the order of the page.
+    # ("block" or "inline", text) of the code in the text, in the order of the page.
     codes: list = field(default_factory=list)
+    # The same for the code outside of the text.
+    outside: list = field(default_factory=list)
+    # The text of each <pre> that is not in its <code>.
+    uncoded: list = field(default_factory=list)
 
     def __post_init__(self):
         super().__init__()
-        self._open = []
+        # The open elements: the name, the classes, and whether it is hidden. The start of the page
+        # has opened the first two.
+        self._open = [("html", [], False), ("head", [], False)]
+        self._titles = 0
         self._code = None
         self._script = None
         if CONTROL.search(self.text):
             self.odd.append("a character that controls something")
         self.feed(self.text)
         self.close()
+        if self._open:
+            self.odd.append(f"<{self._open[-1][0]}> never ends")
+        if self._titles != 1:
+            self.odd.append("the page does not have exactly one <title>")
 
     def _inside(self, tag, name=""):
-        return any(tag == one and (not name or name in names) for one, names in self._open)
+        return any(tag == one and (not name or name in names) for one, names, _ in self._open)
 
     def _place(self):
         if self._inside("article", "md-content__inner"):
@@ -132,20 +146,41 @@ class Page(html.parser.HTMLParser):
                            if name in values]
         if tag == "script":
             self._script = ""
+        # Inside of a picture, a browser reads elements in them, and this parser only a text.
+        if tag == "script" and self._inside("svg"):
+            self.odd.append("a <script> inside of a picture")
+        if tag == "title":
+            self._titles += 1
+            if [one[0] for one in self._open] != ["html", "head"]:
+                self.odd.append("a <title> outside of the head")
         names = (values.get("class") or "").split()
         if values.get("id"):
             self.ids.add(values["id"])
-        if tag == "a" and values.get("href") is not None and "headerlink" not in names:
-            self.links.append((values["href"], self._place()))
+        # The tool adds a link to each section, which leads to the section itself.
+        address = values.get("href")
+        if tag == "a" and address is not None and not (
+                "headerlink" in names and address.startswith("#")):
+            self.links.append((address, self._place()))
         if tag == "img" and values.get("src"):
             self.pictures.append((values["src"], self._place()))
         if tag not in VOID:
-            self._open.append((tag, names))
-        if tag == "code" and self._inside("article", "md-content__inner") and self._code is None:
-            self._code = ["block" if self._inside("pre") else "inline", ""]
+            self._open.append((tag, names, "hidden" in values))
+        inside = self._inside("article", "md-content__inner")
+        if inside and ("hidden" in values or tag == "article" and any(
+                hidden for _, _, hidden in self._open)):
+            self.odd.append(f"a hidden <{tag}>, so that a reader does not see the text")
+        if tag == "pre":
+            self.uncoded.append("")
+            if not inside:
+                self.odd.append("a <pre> outside of the text")
+        if tag == "code" and self._code is None:
+            self._code = [self.codes if inside else self.outside,
+                          "block" if self._inside("pre") else "inline", ""]
 
     def handle_startendtag(self, tag, attributes):
         # A browser ignores the slash, except inside of a picture.
+        if tag not in VOID and not self._inside("svg"):
+            self.odd.append(f"<{tag}/>, which a browser does not end here")
         self.handle_starttag(tag, attributes)
         if tag not in VOID:
             self.handle_endtag(tag)
@@ -163,13 +198,15 @@ class Page(html.parser.HTMLParser):
             checksum = base64.b64encode(hashlib.sha256(self._script.encode()).digest()).decode()
             self.scripts[f"sha256-{checksum}"] = self._script
         self._script = None
+        # A browser ignores such a tag, or ends other elements than this parser.
+        if not self._open or self._open[-1][0] != tag:
+            self.odd.append(f"</{tag}> in a place where it does not fit")
         while self._open:
-            last, _ = self._open.pop()
-            if last == tag:
+            if self._open.pop()[0] == tag:
                 break
         if tag == "code" and self._code and not self._inside("code"):
-            kind, text = self._code
-            self.codes.append((kind, text if kind == "block" else one_line(text)))
+            codes, kind, text = self._code
+            codes.append((kind, text if kind == "block" else one_line(text)))
             self._code = None
 
     def handle_data(self, data):
@@ -179,7 +216,9 @@ class Page(html.parser.HTMLParser):
         place = self._place()
         self.texts[place] = self.texts.get(place, "") + data
         if self._code:
-            self._code[1] += data
+            self._code[2] += data
+        elif self._inside("pre"):
+            self.uncoded[-1] += data
 
 
 def name_of(file):
@@ -419,25 +458,40 @@ class Site:
             for text in differences(expected, page.codes):
                 self.report(version, name_of(file), "examples", text)
         known = {file for _, _, file, _ in self.documents()}
+        licenses = {squeezed(part.text) for part in self.parts}
         for file, page in self.pages.items():
+            version = self.version_of(file)
             if file not in known and page.codes:
-                self.report(self.version_of(file), name_of(file), "examples",
+                self.report(version, name_of(file), "examples",
                             f"an example that no document has: {page.codes[0][1]}")
+            # The menu and the table of contents repeat the code of a heading.
+            for kind, text in page.outside:
+                if kind == "block" or ("inline", text) not in page.codes:
+                    self.report(version, name_of(file), "examples",
+                                f"an example outside of the text: {text}")
+            allowed = licenses if file == f"{version.place}licenses/index.html" else set()
+            for text in page.uncoded:
+                if text.strip() and squeezed(text) not in allowed:
+                    self.report(version, name_of(file), "examples",
+                                f"a <pre> with a text that is no example: {clean(text, 80)}")
 
     # --- Links ---
 
     def check_links(self):
         for file, page in self.pages.items():
             version = self.version_of(file)
-            for address, _ in page.links:
-                if text := self.broken(file, address):
-                    self.report(version, name_of(file), "links", text)
             allowed = self.links_of_the_theme(version)
             ours = not any(file == one for _, _, one, _ in self.documents())
             for address, place in page.links:
-                if ((ours or place != "article") and is_absolute(address)
-                        and address not in allowed):
-                    self.report(version, name_of(file), "links",
+                # A link to another site belongs to "addresses", which has no exceptions.
+                if not is_absolute(address):
+                    if self.leaves(file, address):
+                        self.report(version, name_of(file), "addresses",
+                                    f"a link that leads out of this site: {address}")
+                    elif text := self.broken(file, address):
+                        self.report(version, name_of(file), "links", text)
+                elif (ours or place != "article") and address not in allowed:
+                    self.report(version, name_of(file), "addresses",
                                 f"a link that is not in the theme: {address}")
         for version, document, file, page in self.documents():
             expected, free = links(self.expected_text(version, document))
@@ -446,8 +500,18 @@ class Site:
             expected = [self.expected_target(version, document, address) for address in expected]
             found = [address for address in found if address not in free]
             expected = [address for address in expected if address not in free]
-            for text in changed_links(expected, found):
-                self.report(version, name_of(file), "links", text)
+            for name, text in changed_links(expected, found):
+                self.report(version, name_of(file), name, text)
+
+    def leaves(self, file, address):
+        """Whether a browser leaves the site. It ignores some spaces and takes \\ for /."""
+        address = re.sub(r"[\x00-\x20]", "", address).replace("\\", "/")
+        address = re.sub("%2e", ".", address, flags=re.IGNORECASE)
+        try:
+            found = urllib.parse.urljoin(f"{self.state.address}{file}", address)
+        except ValueError:
+            return True
+        return not found.startswith(self.state.address)
 
     def target(self, file, address):
         """Where a link leads: an absolute address, or a file of the site with its section."""
@@ -471,8 +535,6 @@ class Site:
         return f"{version.place}{page}/index.html" + (f"#{section}" if section else "")
 
     def broken(self, file, address):
-        if is_absolute(address):
-            return None
         target, _, section = self.target(file, address).partition("#")
         if target not in self.files:
             return f"the link {address} leads to nothing"
@@ -734,14 +796,16 @@ def changed_part(before, after):
 
 
 def changed_links(expected, found):
+    """(check, text) for each link that is not the one of the source."""
     matcher = difflib.SequenceMatcher(None, expected, found, autojunk=False)
     for action, a, b, c, d in matcher.get_opcodes():
         if action == "equal":
             continue
         for address in found[c:d]:
-            yield f"a link that the source does not have here: {address}"
+            yield ("addresses" if is_absolute(address) else "links",
+                   f"a link that the source does not have here: {address}")
         for address in expected[a:b]:
-            yield f"a link of the source is missing here: {address}"
+            yield "links", f"a link of the source is missing here: {address}"
 
 
 def check(folder, source, state, website=WEBSITE, allow=None):

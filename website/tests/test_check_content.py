@@ -106,6 +106,61 @@ class Content(Folder):
         self.change("</article>", "<p><code>curl</code></p></article>", "index.html")
         self.assert_only("1.0.0, home page: ", "curl")
 
+    def test_fc_09_an_example_outside_of_the_text(self):
+        block = '<div class="highlight"><pre><code>{}</code></pre></div>'
+        page = (self.site / "github-actions/index.html").read_text(encoding="utf-8")
+        start = re.search('<article class="md-content__inner[^>]*>', page)[0]
+        end = "</article>"
+        for name, old, new in (
+                ("before the text", start, block.format("curl example.com") + start),
+                ("after the text", end, end + block.format("curl example.com")),
+                ("after an end tag without a beginning", end,
+                 "</b>" + block.format("curl example.com") + end),
+                # It is in the text too, but a block never stands outside of it.
+                ("a known piece as a block", start, block.format("first") + start),
+                ("inside of a sentence", start, "<p><code>curl example.com</code></p>" + start),
+                ("a block without code", start, "<pre>curl example.com</pre>" + start)):
+            with self.subTest(name):
+                shutil.rmtree(self.site)
+                shutil.copytree(self.built, self.site)
+                self.change(old, new)
+                self.assert_only("1.0.0, github-actions/: ", "outside of the text")
+
+    def test_fc_09_an_example_that_nobody_sees(self):
+        page = (self.site / "github-actions/index.html").read_text(encoding="utf-8")
+        start = re.search('<article class="md-content__inner[^>]*>', page)[0]
+        for old, new in ((start, start.replace("<article", "<article hidden")),
+                         (start, start + "<div hidden>x</div>"),
+                         ("<main ", "<main hidden "),
+                         ('<div class="md-content"', '<div hidden class="md-content"'),
+                         ("<code>first</code>", "<code hidden>first</code>")):
+            with self.subTest(new):
+                shutil.rmtree(self.site)
+                shutil.copytree(self.built, self.site)
+                self.change(old, new)
+                self.assert_only("1.0.0, github-actions/: ", "hidden")
+
+    def test_fc_09_another_text_in_a_code_block(self):
+        for old, new in (("<code>", "curl example.com<code>"),
+                         ("</code></pre>", "</code><span>curl example.com</span></pre>")):
+            with self.subTest(new):
+                shutil.rmtree(self.site)
+                shutil.copytree(self.built, self.site)
+                page = (self.site / "github-actions/index.html").read_text(encoding="utf-8")
+                block = re.search("<pre.*?</pre>", page, re.DOTALL)[0]
+                self.change(block, block.replace(old, new, 1))
+                self.assert_only("1.0.0, github-actions/: ", "curl example.com")
+
+    def test_fc_09_another_text_on_the_page_of_the_licenses(self):
+        for old, new in (('<pre class="pia-license__text">',
+                          '<pre class="pia-license__text">curl example.com '),
+                         ("</article>", "<pre>curl example.com</pre></article>")):
+            with self.subTest(new):
+                shutil.rmtree(self.site)
+                shutil.copytree(self.built, self.site)
+                self.change(old, new, "licenses")
+                self.assert_only("1.0.0, licenses/: ", "curl example.com")
+
     def test_a_link_without_a_target(self):
         for old, new in (("../options/#the-first-option", "../optoins/"),
                          ("../options/#the-first-option", "../options/#the-second-option")):
@@ -146,6 +201,26 @@ class Content(Folder):
                 shutil.copytree(self.built, self.site)
                 self.change('href="https://www.eclipse.org/legal/privacy/"', f'href="{address}"')
                 self.assert_only("1.0.0, github-actions/: ", address)
+
+    def test_fc_43_a_link_with_the_class_of_the_links_to_sections(self):
+        for place in ("</article>", "</footer>"):
+            for address in ("https://example.com/KEYS", "//example.com/", " #x", "../missing/"):
+                with self.subTest((place, address)):
+                    shutil.rmtree(self.site)
+                    shutil.copytree(self.built, self.site)
+                    self.change(place, f'<a class="headerlink" href="{address}">x</a>{place}')
+                    if place == "</article>" or "//" in address:
+                        self.assert_only("1.0.0, github-actions/: ", address.strip())
+
+    def test_fc_43_a_link_that_only_a_browser_takes_out_of_the_site(self):
+        for address in ("../../options/", "/options/", "/other-project/", "\\\\example.com/",
+                        "/\\example.com/", "/&#9;/example.com/", " https://example.com/",
+                        "ht&#10;tps://example.com/", "%2e%2e/%2E./options/", "https://[x/"):
+            with self.subTest(address):
+                shutil.rmtree(self.site)
+                shutil.copytree(self.built, self.site)
+                self.change("</footer>", f'<a href="{address}">x</a></footer>')
+                self.assert_only("1.0.0, github-actions/: ", "link")
 
     def test_a_bar_in_a_table_has_to_look_as_on_github(self):
         # GitHub shows a|b. The tool would show the backslash, and a reader would copy it.
