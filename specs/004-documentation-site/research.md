@@ -277,6 +277,8 @@ This file records the decisions behind the plan, their reasons and what was reje
   name is known. That is a second `<title>` or one outside of the head, an end tag that does not
   fit, and a vertical tab before the policy. The same goes for code outside of the text, hidden
   parts of the text, and text next to the code of a block (SEC-014 to SEC-017 of 2027-01-02).
+  Classes of the theme can hide an example too, so each element in and around one may only have its
+  own classes.
 - **Consequence**: A new version of the tool often changes these lists. The job in `ci.yml` offers
   the new list as an artifact, so nobody has to run an unreviewed version for it.
 - **Alternatives considered**: A parser that works like a browser. It would be a dependency of the

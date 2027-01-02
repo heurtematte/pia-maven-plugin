@@ -78,10 +78,10 @@ what `serve` shows.
 | --- | --- | --- |
 | Start | A page whose first bytes, up to the end of the Content Security Policy, are not the expected ones. This comes before every other check of a page | FR-019, FR-035 |
 | Files | A file that is no page and is neither in `known-files.json` nor in `website/assets/`, with its checksum. A link in the file system. A search index or a site map with another form, or with a text or an address that its pages do not have. A `state.json` that differs from the state | FR-035 |
-| Elements of HTML | An element or an attribute that is not in `known-files.json`, a comment, an inline script with another checksum, or an address that begins with `javascript:` or `data:` | FR-035 |
-| Examples | A code block or a piece of code inside a sentence that differs from its source, is missing, is added, or has another position | FR-004, FR-035 |
-| Addresses | A file, style, font or picture from another address, also in a style sheet | FR-019 |
-| Links | A link inside the site without a target, also to a section. A link to another site that is neither in the source of the page nor in the theme | FR-005, FR-035 |
+| Elements of HTML | An element or an attribute that is not in `known-files.json`, a comment, an inline script with another checksum, or an address that begins with `javascript:` or `data:`. What a browser could read in another place or way than `check`: a second `<title>` or one outside of the head, a script in a picture, an end tag that does not fit, an element that never ends, an attribute that stands twice, or a character that controls something | FR-035 |
+| Examples | A code block or a piece of code inside a sentence that differs from its source, is missing, is added, or has another position. Code outside of the text, except for the code of a heading in the menu or the table of contents. A `<pre>` outside of the text, or with a text that is no example. What could hide an example: the attribute `hidden`, `<details>`, and every class that does not belong to this element, on an example, in it and on the elements around it, up to the whole page | FR-004, FR-035 |
+| Addresses | A file, style, font or picture from another address, also in a style sheet. A link that leads out of the site and is neither in the source of the page nor in the theme | FR-005, FR-019, FR-035 |
+| Links | A link inside the site without a target, also to a section, or with another target than in the source | FR-005 |
 | Menu | A document without a page or an entry, or a page without the menu | FR-001, FR-010 |
 | Parts of a page | A page without an element of the footer, the formal name, the version, the link to the other version, to the repository or to its source | FR-012, FR-016, FR-032, FR-039 |
 | Licenses | A font, a script or an icon that is not in `third-party.json`, or has another version there. A license that a person still has to read is only a warning | FR-037 |

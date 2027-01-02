@@ -55,6 +55,14 @@ OWN_CODE = ("assets/style.css", "assets/script.js")
 SPACE = r"[ \t\r\n]*"
 START = SPACE + SPACE.join(("<!doctype html>", '<html lang="en" class="no-js">', "<head>",
                             '<meta charset="utf-8">', ""))
+# Many classes of the theme hide an element or a part of it. Therefore only these may stand on an
+# example and on the elements around it, up to the whole page, each on its own element. In an
+# example, only those of the highlighting are allowed, such as s1 or l-Scalar-Plain.
+AROUND_EXAMPLES = re.compile(
+    "[a-z0-9]+|main md-main|article md-content__inner md-typeset|section pia-license"
+    "|div (?:md-container|md-main__inner md-grid|md-content|(?:language-[a-z0-9+#-]+ )?highlight)"
+    "|pre (?:mermaid|pia-license__text)")
+HIGHLIGHTING = re.compile("[a-z][a-z0-9]{0,2}(?:-[A-Z][A-Za-z]*)*")
 # An address with one of these beginnings is a script or a whole page.
 DANGEROUS = ("javascript:", "data:", "vbscript:", "blob:", "file:")
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
@@ -169,6 +177,8 @@ class Page(html.parser.HTMLParser):
         if inside and ("hidden" in values or tag == "article" and any(
                 hidden for _, _, hidden in self._open)):
             self.odd.append(f"a hidden <{tag}>, so that a reader does not see the text")
+        if inside:
+            self._find_what_can_hide(tag, names)
         if tag == "pre":
             self.uncoded.append("")
             if not inside:
@@ -176,6 +186,22 @@ class Page(html.parser.HTMLParser):
         if tag == "code" and self._code is None:
             self._code = [self.codes if inside else self.outside,
                           "block" if self._inside("pre") else "inline", ""]
+
+    def _find_what_can_hide(self, tag, names):
+        """Notes a class that could hide an example, and an example that is closed at first."""
+        found = []
+        if tag in ("pre", "code"):
+            found = [" ".join(around) for one, around, _ in self._open
+                     if not AROUND_EXAMPLES.fullmatch(" ".join((one, *around)))]
+        elif self._inside("pre") or self._inside("code"):
+            found = [name for name in names if not HIGHLIGHTING.fullmatch(name)]
+        for name in found:
+            text = f"the class {name} in a place where it could hide an example"
+            # The element around many examples is named once.
+            if text not in self.odd:
+                self.odd.append(text)
+        if tag == "code" and self._inside("details"):
+            self.odd.append("an example in <details>, which a reader does not see at first")
 
     def handle_startendtag(self, tag, attributes):
         # A browser ignores the slash, except inside of a picture.

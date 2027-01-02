@@ -291,6 +291,7 @@ them, so they still need the review by a maintainer (T113).
 | SEC-014 | `website/check.py`: exactly one `<title>`, only in the head. No `<script>` in a picture. Every element ends where a browser ends it | `test_check_files.py`, FC-35 |
 | SEC-015 | `website/check.py`: only the spaces that HTML knows may stand before the policy | `test_a_page_is_refused_before_it_is_parsed` |
 | SEC-016 | `website/check.py`: no block outside of the text, no unknown code there, nothing hidden in the text, no other text in a block. The texts of the licenses are compared with `third-party.json` | `test_check_content.py`, FC-09 |
+| SEC-016, second part | `website/check.py`: on an example and the elements around it, up to the whole page, only the classes that belong to this element. In an example, only those of the highlighting. No example in `<details>` | `test_check_content.py`, FC-09 |
 | SEC-017 | `website/check.py`: only links that begin with `#` are left out | `test_check_content.py`, FC-43 |
 | SEC-018 | `docs/maintaining.md`: the 7 days also count for a list made by hand. **Open**: merge after 2027-01-04 | None |
 | SEC-019 | `website/check.py`: a link to another site belongs to the check `addresses`, which has no exceptions | `test_exceptions.py`, FC-22 |
@@ -302,6 +303,12 @@ a browser. For 29 unusual addresses, its answer was the one of Chromium, or stri
 Each new test failed before the correction. Afterwards, the real site passed without and with a
 release, and every changed page from the trials was refused. Only the page with an empty form still
 passes, which the policy makes harmless.
+
+The first correction of SEC-016 refused the attribute `hidden`, but not a class of the theme that
+hides. Of the 722 classes in the style sheets, 26 hid an example or a part of it in Chromium, in one
+of two widths, and so did a closed `<details>`. An attacker could only hide something with them, for
+example `-Dpia.dryRun=true` in a command, and not add anything. `check` now knows the allowed
+classes of each element. In the same trial, none of them hid an example.
 
 SEC-002, SEC-003 and SEC-010 of the review of the plan are corrected again with them. What AR-001
 accepts stays possible: the tool can change a normal sentence, also so that it looks like a command.

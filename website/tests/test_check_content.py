@@ -140,6 +140,43 @@ class Content(Folder):
                 self.change(old, new)
                 self.assert_only("1.0.0, github-actions/: ", "hidden")
 
+    def test_fc_09_a_class_that_can_hide_an_example(self):
+        page = (self.site / "github-actions/index.html").read_text(encoding="utf-8")
+        block = re.search('<div class="[^"]*highlight[^"]*">.*?</div>', page, re.DOTALL)[0]
+        start = re.search('<article class="md-content__inner', page)[0]
+        code = "<code>first</code>"
+        for name, old, new in (
+                ("in a block", block, block.replace('<span class="', '<span class="md-option ', 1)),
+                ("in a sentence", code, '<code><span class="md-option">first</span></code>'),
+                ("on the code", code, '<code class="md-option">first</code>'),
+                ("on the block", block, block.replace("<pre>", '<pre class="md-option">')),
+                ("around a block", block, f'<div class="md-option">{block}</div>'),
+                ("around a sentence", code, f'<span class="md-option">{code}</span>'),
+                ("on the text", start, f"{start} md-option"),
+                ("above the text", '<main class="', '<main class="md-option '),
+                # It is known, but belongs to another element.
+                ("of the element above on the text", start, f"{start} md-main__inner"),
+                ("of a block in a block", block,
+                 block.replace('<span class="', '<span class="highlight ', 1))):
+            with self.subTest(name):
+                shutil.rmtree(self.site)
+                shutil.copytree(self.built, self.site)
+                self.assertNotEqual(old, new)
+                self.change(old, new)
+                self.assert_only("1.0.0, github-actions/: ", "class", "example")
+                self.assertEqual(1, sum("class" in line for line in self.problems()))
+
+    def test_fc_09_an_example_that_a_reader_has_to_open(self):
+        code = "<code>first</code>"
+        self.change(code, f"<details><summary>More</summary>{code}</details>")
+        self.assert_only("1.0.0, github-actions/: ", "<details>")
+
+    def test_the_classes_of_the_highlighting(self):
+        for name in ("k", "s1", "cpf", "gtr", "l-Scalar-Plain", "p-Indicator"):
+            self.assertTrue(check.HIGHLIGHTING.fullmatch(name), name)
+        for name in ("md-option", "highlight", "headerlink", "pia-logo--dark", "k-x", "K", "kkkk"):
+            self.assertFalse(check.HIGHLIGHTING.fullmatch(name), name)
+
     def test_fc_09_another_text_in_a_code_block(self):
         for old, new in (("<code>", "curl example.com<code>"),
                          ("</code></pre>", "</code><span>curl example.com</span></pre>")):

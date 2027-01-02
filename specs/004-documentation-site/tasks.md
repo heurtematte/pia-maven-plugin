@@ -667,3 +667,21 @@ T121, and FC-27 in T123.
 - A new version of the tool is never run on the machine of a maintainer before somebody has read
   what has changed.
 - Do not add an option, a check or a page that no document asks for.
+
+---
+
+## Phase 9: Convergence
+
+- [X] T124 Refuse in `website/check.py` every class that is not known for this place, inside an
+  example and on each element around it in the text, because a class of the theme can hide a part of
+  a command. Before the code, add a changed page for both places to
+  `website/tests/test_check_content.py`. Record the correction in the report of the security review
+  of 2027-01-02, per FR-004, FR-035 and SEC-016 (partial)
+- [X] T125 Bring the table "What `check` refuses" in
+  `specs/004-documentation-site/contracts/website-commands.md` in line with `website/check.py`: a
+  link to another site belongs to "Addresses", and the rows name what is refused since the security
+  review, such as a second title, a hidden element, a `<pre>` outside of the text and an end tag
+  that does not fit, also for T124, per contract: What `check` refuses (partial)
+- [X] T126 Correct "no JavaScript of our own" in `specs/004-documentation-site/plan.md`: name
+  `website/assets/script.js`, which lets the keyboard reach a table that is wider than the screen,
+  and its reason FR-018, per plan: Technical Context (contradicts)

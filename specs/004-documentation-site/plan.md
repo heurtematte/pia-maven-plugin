@@ -30,7 +30,9 @@ review](../../.specify/extensions/security-review/docs/security-reviews/2027-01-
 ## Technical Context
 
 **Language/Version**: Python 3.11 or later, only its standard library, for our own code. Java 17 for
-the rules for the workflow. Templates, CSS and no JavaScript of our own.
+the rules for the workflow. Templates and CSS. The only JavaScript of our own is
+`website/assets/script.js`, 13 lines without a library. It lets the keyboard reach a table that is
+wider than the screen (FR-018).
 
 **Primary Dependencies**: None for the plugin. For the site, each with a fixed version and a
 checksum:
